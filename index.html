@@ -643,6 +643,7 @@ const L10COLS = [ // [chave, título, valor para ordenar, texto da célula]
   ["fgp", "FG%", p => p.fga ? p.fgm / p.fga : -1, p => p.fga ? Math.round(p.fgm / p.fga * 100) + "%" : "–"],
   ["tpm", "3P", p => p.tpm / p.gp], ["tpp", "3P%", p => p.tpa ? p.tpm / p.tpa : -1, p => p.tpa ? Math.round(p.tpm / p.tpa * 100) + "%" : "–"],
   ["ftp", "LL%", p => p.fta ? p.ftm / p.fta : -1, p => p.fta ? Math.round(p.ftm / p.fta * 100) + "%" : "–"],
+  ["ts", "Aprov. geral", p => (p.fga + p.fta) ? p.pts / (2 * (p.fga + 0.44 * p.fta)) : -1, p => (p.fga + p.fta) ? Math.round(p.pts / (2 * (p.fga + 0.44 * p.fta)) * 100) + "%" : "–"],
   ["pmt", "+/- total", p => p.pm, p => (p.pm > 0 ? "+" : "") + p.pm], ["pmg", "+/- jogo", p => p.pm / p.gp]
 ];
 L10.sort = "pts"; L10.dir = -1; L10.data = {};
@@ -657,7 +658,7 @@ function l10Html(evId) {
   return `<div class="tw" style="box-shadow:none;border-width:3px"><table class="stand"><thead><tr><th scope="col">Jogador</th>${L10COLS.map(c =>
       `<th data-l10="${c[0]}" class="${c[0] === L10.sort ? "sorted" : ""}" aria-sort="${c[0] === L10.sort ? (L10.dir < 0 ? "descending" : "ascending") : "none"}" style="cursor:pointer">${c[1]}${c[0] === L10.sort ? (L10.dir < 0 ? " ▼" : " ▲") : ""}</th>`).join("")}</tr></thead>
     <tbody>${rows.map((p, i) => `<tr><td><button type="button" class="pname" data-pid="${esc(p.id)}">${i + 1}. ${esc(p.short)}</button></td>${L10COLS.map(c => cell(c, p)).join("")}</tr>`).join("")}</tbody></table></div>
-    <div class="upd" style="font-size:12px;margin-top:6px">Warriors ${a.w}-${a.l} nesses jogos. Clique no título de uma coluna para ver o top 10 daquela estatística (clique de novo para inverter). J = jogos · ROU = roubos · TOC = tocos · TO = turnovers · 3P = bolas de 3 certas por jogo · LL = lances livres · +/- = saldo do time com o jogador em quadra.</div>`;
+    <div class="upd" style="font-size:12px;margin-top:6px">Warriors ${a.w}-${a.l} nesses jogos. Clique no título de uma coluna para ver o top 10 daquela estatística (clique de novo para inverter). J = jogos · ROU = roubos · TOC = tocos · TO = turnovers · 3P = bolas de 3 certas por jogo · LL = lances livres · Aprov. geral = aproveitamento real (TS%), junta arremessos de 2, de 3 e lances livres · +/- = saldo do time com o jogador em quadra.</div>`;
 }
 document.addEventListener("click", e => {
   const pb = e.target.closest?.("#l10 [data-pid]"); if (pb) return playerCard(pb.dataset.pid);
@@ -683,7 +684,7 @@ function playerCard(pid) {
           ${tile("Pontos", f(p.pts / p.gp), "pts")}${tile("Rebotes", f(p.reb / p.gp), "reb")}${tile("Assistências", f(p.ast / p.gp), "ast")}
           ${tile("Minutos", f(p.min / p.gp), "min")}${tile("Roubos", f(p.stl / p.gp), "stl")}${tile("Tocos", f(p.blk / p.gp), "blk")}
           ${tile("Turnovers", f(p.to / p.gp))}${tile("FG%", pc(p.fgm, p.fga))}${tile("Bolas de 3", f(p.tpm / p.gp), "tpm")}
-          ${tile("3P%", pc(p.tpm, p.tpa))}${tile("Lances livres", pc(p.ftm, p.fta))}${tile("Jogos", `${p.gp} de ${a.w + a.l}`)}
+          ${tile("3P%", pc(p.tpm, p.tpa))}${tile("Lances livres", pc(p.ftm, p.fta))}${tile("Aproveitamento geral", (p.fga + p.fta) ? Math.round(p.pts / (2 * (p.fga + 0.44 * p.fta)) * 100) + "%" : "–", "ts")}${tile("Jogos", `${p.gp} de ${a.w + a.l}`)}
           ${tile("Saldo total (+/-)", (p.pm > 0 ? "+" : "") + p.pm, "pmt", p.pm > 0 ? "pos-c" : p.pm < 0 ? "neg-c" : "")}
           ${tile("Saldo por jogo", (p.pm > 0 ? "+" : "") + f(p.pm / p.gp), "", p.pm > 0 ? "pos-c" : p.pm < 0 ? "neg-c" : "")}
         </div>
