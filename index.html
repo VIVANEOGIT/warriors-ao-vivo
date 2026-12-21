@@ -291,6 +291,13 @@ dialog::backdrop{background:rgba(3,8,25,.75)}
 .tile.wide b{font-size:20px}
 .divs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
 .stand .tm{display:flex;align-items:center;gap:6px}
+.pname{all:unset;cursor:pointer;font-weight:900;color:var(--ink);text-decoration:underline dotted rgba(255,255,255,.4);text-underline-offset:3px}
+.pname:hover,.pname:focus-visible{color:var(--gold);outline:none}
+.pcard{display:grid;grid-template-columns:240px minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.pcard{grid-template-columns:minmax(0,1fr)}}
+.pphoto{position:relative;background:linear-gradient(180deg,#2c4fc0,#1b3485);border:4px solid var(--line);border-radius:22px;box-shadow:0 7px 0 var(--line),0 0 0 3px var(--gold);overflow:hidden;aspect-ratio:4/4.4;display:flex;align-items:flex-end;justify-content:center}
+.pphoto img{width:120%;max-width:none;display:block}
+.pphoto span{position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(0deg,rgba(6,13,36,.95),transparent);font:22px "Lilita One";text-align:center}
 .stand .tm img{width:22px;height:22px;object-fit:contain}
 
 /* mapa de arremessos */
@@ -603,14 +610,12 @@ async function teamLast10(team) {
     me > them ? w++ : l++; diff += me - them;
     for (const [id, short, img, dnp, ...vals] of g.p[team.id] || []) {
       if (dnp) continue;
-      const a = by[id] ||= { short, img, gp: 0, ...Object.fromEntries(BOXK.map(k => [k, 0])) };
+      const a = by[id] ||= { id, short, img, gp: 0, ...Object.fromEntries(BOXK.map(k => [k, 0])) };
       a.gp++; BOXK.forEach((k, i) => a[k] += vals[i]);
     }
   }
   const n = w + l, minGp = Math.min(3, n);
-  const best = k => { const p = Object.values(by).filter(p => p.gp >= minGp).sort((a, b) => b[k] / b.gp - a[k] / a.gp)[0];
-    return p && { displayValue: (p[k] / p.gp).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }), athlete: { shortName: `${p.short} · ${p.gp} jogos`, headshot: { href: p.img } } }; };
-  return { w, l, n, diff, top: Object.values(by).sort((a, b) => b.pts / b.gp - a.pts / a.gp).slice(0, 10) };
+  return { w, l, n, diff, all: Object.values(by).filter(p => p.gp >= minGp) };
 }
 async function boxLite(id) {
   const key = "gsw-b2-" + id;
@@ -631,17 +636,68 @@ async function boxLite(id) {
   if (comp.status?.type?.completed) try { localStorage.setItem(key, JSON.stringify(g)); } catch {}
   return g;
 }
+const L10COLS = [ // [chave, título, valor para ordenar, texto da célula]
+  ["gp", "J", p => p.gp, p => p.gp],
+  ["min", "MIN", p => p.min / p.gp], ["pts", "PTS", p => p.pts / p.gp], ["reb", "REB", p => p.reb / p.gp], ["ast", "AST", p => p.ast / p.gp],
+  ["stl", "ROU", p => p.stl / p.gp], ["blk", "TOC", p => p.blk / p.gp], ["to", "TO", p => p.to / p.gp],
+  ["fgp", "FG%", p => p.fga ? p.fgm / p.fga : -1, p => p.fga ? Math.round(p.fgm / p.fga * 100) + "%" : "–"],
+  ["tpm", "3P", p => p.tpm / p.gp], ["tpp", "3P%", p => p.tpa ? p.tpm / p.tpa : -1, p => p.tpa ? Math.round(p.tpm / p.tpa * 100) + "%" : "–"],
+  ["ftp", "LL%", p => p.fta ? p.ftm / p.fta : -1, p => p.fta ? Math.round(p.ftm / p.fta * 100) + "%" : "–"],
+  ["pmt", "+/- total", p => p.pm, p => (p.pm > 0 ? "+" : "") + p.pm], ["pmg", "+/- jogo", p => p.pm / p.gp]
+];
+L10.sort = "pts"; L10.dir = -1; L10.data = {};
+function l10Html(evId) {
+  const a = L10.data[evId];
+  const f = n => (n > 0 && false ? "+" : "") + n.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const col = L10COLS.find(c => c[0] === L10.sort) || L10COLS[2];
+  const rows = [...a.all].sort((x, y) => (col[2](x) - col[2](y)) * L10.dir).slice(0, 10);
+  const cell = (c, p) => { const t = c[3] ? c[3](p) : f(c[2](p)); const pm = c[0] === "pmt" || c[0] === "pmg";
+    const cls = [c[0] === L10.sort ? "hl" : "", pm ? (p.pm > 0 ? "pos-c" : p.pm < 0 ? "neg-c" : "") : ""].join(" ");
+    return `<td class="${cls}">${c[0] === "pmg" && p.pm > 0 ? "+" : ""}${t}</td>`; };
+  return `<div class="tw" style="box-shadow:none;border-width:3px"><table class="stand"><thead><tr><th scope="col">Jogador</th>${L10COLS.map(c =>
+      `<th data-l10="${c[0]}" class="${c[0] === L10.sort ? "sorted" : ""}" aria-sort="${c[0] === L10.sort ? (L10.dir < 0 ? "descending" : "ascending") : "none"}" style="cursor:pointer">${c[1]}${c[0] === L10.sort ? (L10.dir < 0 ? " ▼" : " ▲") : ""}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map((p, i) => `<tr><td><button type="button" class="pname" data-pid="${esc(p.id)}">${i + 1}. ${esc(p.short)}</button></td>${L10COLS.map(c => cell(c, p)).join("")}</tr>`).join("")}</tbody></table></div>
+    <div class="upd" style="font-size:12px;margin-top:6px">Warriors ${a.w}-${a.l} nesses jogos. Clique no título de uma coluna para ver o top 10 daquela estatística (clique de novo para inverter). J = jogos · ROU = roubos · TOC = tocos · TO = turnovers · 3P = bolas de 3 certas por jogo · LL = lances livres · +/- = saldo do time com o jogador em quadra.</div>`;
+}
+document.addEventListener("click", e => {
+  const pb = e.target.closest?.("#l10 [data-pid]"); if (pb) return playerCard(pb.dataset.pid);
+  const th = e.target.closest?.("#l10 th[data-l10]"); if (!th) return;
+  const k = th.dataset.l10; if (L10.sort === k) L10.dir *= -1; else { L10.sort = k; L10.dir = k === "to" ? 1 : -1; }
+  for (const id of Object.keys(L10.data)) L10.html[id] = l10Html(id);
+  $("l10").innerHTML = L10.html[eventId] || "";
+});
+// card do jogador (últimos 10 jogos), aberto ao clicar no nome
+function playerCard(pid) {
+  const a = L10.data[eventId]; const p = a?.all.find(x => x.id === pid); if (!p) return;
+  const f = n => n.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const pc = (m, t) => t ? Math.round(m / t * 100) + "%" : "–";
+  const rank = k => { const c = L10COLS.find(x => x[0] === k); return [...a.all].sort((x, y) => c[2](y) - c[2](x)).findIndex(x => x.id === pid) + 1; };
+  const tile = (lbl, v, k, cls = "") => `<div class="tile"><i>${lbl}${k ? ` · ${rank(k)}º no time` : ""}</i><b class="${cls}">${v}</b></div>`;
+  const big = p.img || `https://a.espncdn.com/i/headshots/nba/players/full/${encodeURIComponent(pid)}.png`;
+  document.getElementById("dlg-title").textContent = p.short + " · últimos 10 jogos";
+  document.getElementById("dlg-b").innerHTML = `
+    <div class="pcard">
+      <div class="pphoto">${big ? `<img src="${esc(big)}" alt="Foto de ${esc(p.short)}" onerror="this.remove()">` : ""}<span>${esc(p.short)}</span></div>
+      <div class="pstats">
+        <div class="tiles">
+          ${tile("Pontos", f(p.pts / p.gp), "pts")}${tile("Rebotes", f(p.reb / p.gp), "reb")}${tile("Assistências", f(p.ast / p.gp), "ast")}
+          ${tile("Minutos", f(p.min / p.gp), "min")}${tile("Roubos", f(p.stl / p.gp), "stl")}${tile("Tocos", f(p.blk / p.gp), "blk")}
+          ${tile("Turnovers", f(p.to / p.gp))}${tile("FG%", pc(p.fgm, p.fga))}${tile("Bolas de 3", f(p.tpm / p.gp), "tpm")}
+          ${tile("3P%", pc(p.tpm, p.tpa))}${tile("Lances livres", pc(p.ftm, p.fta))}${tile("Jogos", `${p.gp} de ${a.w + a.l}`)}
+          ${tile("Saldo total (+/-)", (p.pm > 0 ? "+" : "") + p.pm, "pmt", p.pm > 0 ? "pos-c" : p.pm < 0 ? "neg-c" : "")}
+          ${tile("Saldo por jogo", (p.pm > 0 ? "+" : "") + f(p.pm / p.gp), "", p.pm > 0 ? "pos-c" : p.pm < 0 ? "neg-c" : "")}
+        </div>
+        <div class="upd" style="font-size:12px;margin-top:8px">Médias por jogo nos últimos 10 jogos do Warriors. "Nº no time" = posição dele no elenco nessa estatística.</div>
+      </div>
+    </div>`;
+  const d = document.getElementById("dlg"); if (!d.open) d.showModal();
+}
 async function loadL10(evId, gsTeam, opTeam) {
   if (L10.html[evId] || L10.busy[evId]) return;
   L10.busy[evId] = true;
   try {
-    const a = await teamLast10(gsTeam), f = n => n.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-    const pc = (m, t) => t ? Math.round(m / t * 100) + "%" : "–", sg = n => (n > 0 ? "+" : "") + n;
-    L10.html[evId] = `<div class="tw" style="box-shadow:none;border-width:3px"><table class="stand"><thead><tr><th scope="col">Jogador</th><th>J</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>ROU</th><th>TOC</th><th>TO</th><th>FG%</th><th>3P</th><th>3P%</th><th>LL%</th><th>+/- total</th><th>+/- jogo</th></tr></thead>
-      <tbody>${a.top.map((p, i) => `<tr><td>${i + 1}. ${esc(p.short)}</td><td>${p.gp}</td><td>${f(p.min / p.gp)}</td><td class="hl">${f(p.pts / p.gp)}</td><td>${f(p.reb / p.gp)}</td><td>${f(p.ast / p.gp)}</td>
-        <td>${f(p.stl / p.gp)}</td><td>${f(p.blk / p.gp)}</td><td>${f(p.to / p.gp)}</td><td>${pc(p.fgm, p.fga)}</td><td>${f(p.tpm / p.gp)}</td><td>${pc(p.tpm, p.tpa)}</td><td>${pc(p.ftm, p.fta)}</td>
-        <td class="${p.pm > 0 ? "pos-c" : p.pm < 0 ? "neg-c" : ""}">${sg(p.pm)}</td><td class="${p.pm > 0 ? "pos-c" : p.pm < 0 ? "neg-c" : ""}">${p.pm > 0 ? "+" : ""}${f(p.pm / p.gp)}</td></tr>`).join("")}</tbody></table></div>
-      <div class="upd" style="font-size:12px;margin-top:6px">Warriors ${a.w}-${a.l} nesses jogos. J = jogos · ROU = roubos · TOC = tocos · TO = turnovers · 3P = bolas de 3 certas por jogo · LL = lances livres · +/- = saldo do time com o jogador em quadra. Ordenado por pontos.</div>`;
+    L10.data[evId] = await teamLast10(gsTeam);
+    L10.html[evId] = l10Html(evId);
   } catch {
     L10.html[evId] = `<div class="upd">Não consegui calcular os últimos 10 jogos agora.</div>`;
     setTimeout(() => { delete L10.html[evId]; }, 60e3);
