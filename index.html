@@ -232,6 +232,8 @@ td.hl{color:var(--gold);font-weight:900}
   background:linear-gradient(180deg,#fdf9f1,#f1e7d6);border:4px solid var(--line);border-radius:16px;box-shadow:0 5px 0 var(--line);padding:8px 10px;min-height:0}
 .gm .res{font:20px "Lilita One";width:36px;height:36px;border-radius:10px;border:3px solid var(--line);display:grid;place-items:center;color:#fff}
 .gm .res.w{background:var(--good)}.gm .res.l{background:var(--bad)}
+@media(min-width:701px) and (max-width:1150px){.score{font-size:clamp(38px,4.8vw,56px)}.team .tname{font-size:clamp(16px,2.1vw,24px)}}
+#pastbar{margin-bottom:14px}
 .gm .op{font-weight:900;line-height:1.2}
 .gm .dt{font-size:12px;font-weight:800;color:var(--mute)}
 .gm .sc{font:20px "Lilita One"}
@@ -313,6 +315,7 @@ dialog::backdrop{background:rgba(70,50,30,.45)}
 <div class="wrap">
   <div class="tabs" role="tablist">
     <button type="button" role="tab" id="tab-live" aria-selected="true" aria-controls="view-live">⚡ Ao vivo</button>
+    <button type="button" role="tab" id="tab-past" aria-selected="false" aria-controls="view-past">🏀 Jogos passados</button>
     <button type="button" role="tab" id="tab-season" aria-selected="false" aria-controls="view-season">📅 Temporada</button>
   </div>
 
@@ -321,7 +324,12 @@ dialog::backdrop{background:rgba(70,50,30,.45)}
   </section>
 
 
+  <section id="view-past" role="tabpanel" aria-labelledby="tab-past" hidden>
+    <div id="pastlist"><div class="box msg"><span class="big">Carregando os jogos…</span></div></div>
+  </section>
+
   <section id="view-live" role="tabpanel" aria-labelledby="tab-live">
+  <div id="pastbar" hidden><button type="button" id="pastback">← Todos os jogos</button></div>
   <div class="printhead"><h1 id="ph-title"></h1><span id="ph-sub"></span></div>
   <div class="hud" id="hud">
     <div class="msg" style="grid-column:1/-1"><span class="big">Procurando o jogo do Warriors…</span>Conectando aos dados ao vivo</div>
@@ -716,13 +724,14 @@ function seriesPt(s) {
 
 async function findGame() {
   const today = await getJSON(API + "/scoreboard");
-  let ev = today.events?.find(hasGS);
+  const open = e => hasGS(e) && e.status?.type?.state !== "post";
+  let ev = today.events?.find(open);
   if (ev) return ev;
-  for (let i = 0; i <= 10; i++) {
+  for (let i = -1; i <= 10; i++) { // começa em ontem: de madrugada aqui ainda é o dia anterior nos EUA
     const d = new Date(); d.setDate(d.getDate() + i);
     const sb = await getJSON(`${API}/scoreboard?dates=${ymd(d)}`);
-    ev = sb.events?.find(hasGS);
-    if (ev && ev.status?.type?.state !== "post") return ev;
+    ev = sb.events?.find(open);
+    if (ev) return ev;
   }
   return null;
 }
@@ -912,17 +921,34 @@ function renderFeed(plays, gsId) {
 function schedule() {
   clearTimeout(timer);
   const s = gameState === "in" ? Number($("every").value) : gameState === "pre" ? 60 : 300;
+  if (pastId && gameState === "post") return; // jogo passado não muda mais
   timer = setTimeout(update, s * 1000);
 }
 
+let pastId = null, turn = 0; // turn: descarta respostas de uma tela que já foi trocada
+window.setGame = id => {
+  if (id === pastId) return;
+  pastId = id; eventId = id; turn++;
+  prev = {}; firstLoad = true; gameState = "pre"; lastSum = null; lists = { gs: [], op: [] };
+  clearInterval(cdTimer);
+  $("hud").innerHTML = `<div class="msg" style="grid-column:1/-1"><span class="big">Carregando o jogo…</span></div>`;
+  $("main").innerHTML = ""; $("momobox").hidden = $("shotbox").hidden = $("next").hidden = true;
+  $("duel").innerHTML = $("feed").innerHTML = `<div class="upd">Aguardando dados…</div>`;
+  $("err").style.display = "none";
+  update();
+};
+
 async function update() {
+  const my = turn;
   try {
-    if (!eventId || gameState === "post") {
+    if (!pastId && (!eventId || gameState === "post")) {
       const ev = await findGame();
+      if (my !== turn) return;
       if (!ev) { $("hud").innerHTML = `<div class="msg" style="grid-column:1/-1"><span class="big">Sem jogo do Warriors nos próximos dias</span>Vou continuar verificando.</div>`; gameState = "pre"; return; }
       if (ev.id !== eventId) { eventId = ev.id; prev = {}; firstLoad = true; }
     }
     const sum = await getJSON(`${API}/summary?event=${eventId}`);
+    if (my !== turn) return;
     const comp = sum.header.competitions[0];
     const { gs, op, state } = renderHud(comp, comp.status);
     gameState = state;
@@ -954,9 +980,10 @@ async function update() {
     $("upd").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR");
     $("err").style.display = "none";
   } catch (e) {
+    if (my !== turn) return;
     $("err").textContent = "Não consegui atualizar agora (" + e.message + "). Tentando de novo em instantes…";
     $("err").style.display = "block";
-  } finally { if (!PRINT) schedule(); }
+  } finally { if (!PRINT && my === turn) schedule(); }
 }
 
 function isDark(hex) { const n = parseInt(String(hex || "555555").slice(0, 6), 16); return (0.299*(n >> 16) + 0.587*((n >> 8) & 255) + 0.114*(n & 255)) < 60; }
@@ -1120,13 +1147,64 @@ DB.player = id => {
 };
 
 // ---- abas ----
-const TABS = { live: "", season: "#temporada" };
-function showTab(name) {
-  for (const k of Object.keys(TABS)) { $("tab-" + k).setAttribute("aria-selected", k === name); $("view-" + k).hidden = k !== name; }
+const TABS = { live: "", past: "#jogos", season: "#temporada" };
+let listY = 0;
+function showTab(name, gameId = null, nav = "replace") {
+  const inGame = name === "past" && !!gameId;
+  if (inGame && !$("view-past").hidden) listY = scrollY;
+  for (const k of Object.keys(TABS)) $("tab-" + k).setAttribute("aria-selected", k === name);
+  $("view-season").hidden = name !== "season";
+  $("view-past").hidden = name !== "past" || inGame;
+  $("view-live").hidden = name !== "live" && !inGame;
+  $("view-live").setAttribute("aria-labelledby", inGame ? "tab-past" : "tab-live");
+  $("pastbar").hidden = !inGame;
+  window.setGame(inGame ? gameId : null);
   if (name === "season") load();
-  history.replaceState(null, "", TABS[name] || location.pathname);
+  if (name === "past" && !inGame) loadPast();
+  const url = inGame ? "#jogo-" + gameId : TABS[name] || location.pathname;
+  if (nav === "push") history.pushState(null, "", url); else if (nav === "replace") history.replaceState(null, "", url);
+  scrollTo(0, name === "past" && !inGame ? listY : 0);
+}
+function route() { // abre a tela que está no endereço (link direto e botão voltar)
+  const id = location.hash.match(/^#jogo-(\d+)$/)?.[1];
+  if (id) showTab("past", id, "");
+  else showTab(location.hash === "#jogos" ? "past" : location.hash === "#temporada" ? "season" : "live", null, "");
 }
 for (const k of Object.keys(TABS)) $("tab-" + k).onclick = () => showTab(k);
+$("pastback").onclick = () => showTab("past");
+addEventListener("popstate", route);
+
+// ---- jogos passados: todos os encerrados da temporada, do mais novo ao mais antigo ----
+async function loadPast() {
+  try {
+    const cur = await window.getSchedule(), evs = new Map();
+    const add = (s, type) => (s.events || []).forEach(e => { if (e.competitions?.[0]?.status?.type?.completed) evs.set(e.id, { e, type }); });
+    const now = cur.requestedSeason?.type || 2;
+    await Promise.all([2, 3, 5].filter(x => x !== now).map(async type => {
+      const s = await getJSON(`${API}/teams/gs/schedule?season=${cur.season?.year}&seasontype=${type}`);
+      if (s.requestedSeason?.type === type) add(s, type);
+    }).map(p => p.catch(() => {})));
+    add(cur, now);
+    const list = [...evs.values()].sort((x, y) => new Date(y.e.date) - new Date(x.e.date));
+    if (!list.length) { $("pastlist").innerHTML = `<div class="box msg"><span class="big">Nenhum jogo encerrado ainda</span></div>`; return; }
+    let html = "", month = "";
+    for (const { e, type } of list) {
+      const c = e.competitions[0], gs = c.competitors.find(x => x.team.abbreviation === TEAM), op = c.competitors.find(x => x !== gs);
+      const m = new Date(e.date).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+      if (m !== month) { html += `${month ? "</div>" : ""}<h2>${esc(m[0].toUpperCase() + m.slice(1))}</h2><div class="games">`; month = m; }
+      const a = gs.score?.displayValue ?? "", b = op.score?.displayValue ?? "", win = Number(a) > Number(b), home = gs.homeAway === "home", logo = op.team.logos?.[0]?.href;
+      html += `<button type="button" class="gm" data-past="${esc(e.id)}"><div class="res ${win ? "w" : "l"}">${win ? "V" : "D"}</div>
+        <div><div class="op">${logo ? `<img src="${esc(logo)}" alt="" loading="lazy" style="width:24px;height:24px;object-fit:contain;vertical-align:middle;margin-right:4px" onerror="this.remove()">` : ""}${home ? "vs" : "@"} ${esc(op.team.displayName)}</div>
+        <div class="dt">${esc(dtl(e.date))} · ${home ? "em casa" : "fora"}${type === 3 ? " · Playoffs" : type === 5 ? " · Play-in" : ""}</div></div>
+        <div class="sc">${esc(a)}-${esc(b)}</div></button>`;
+    }
+    $("pastlist").innerHTML = html + "</div>";
+    if (!$("view-past").hidden) scrollTo(0, listY);
+  } catch {
+    $("pastlist").innerHTML = `<div class="box msg"><span class="big">Não consegui carregar os jogos</span>Toque em "Jogos passados" para tentar de novo.</div>`;
+  }
+}
+$("pastlist").addEventListener("click", e => { const g = e.target.closest("[data-past]"); if (g) showTab("past", g.dataset.past, "push"); });
 
 // ---- últimos adversários (prints salvos no fim de cada jogo) ----
 window.loadOpps = loadOpps;
@@ -1435,7 +1513,7 @@ async function openGame(id) {
   $("dlg-b").querySelectorAll("tr[data-player]").forEach(tr => tr.addEventListener("click", () => openPlayer(tr.dataset.player)));
 }
 
-if (location.hash === "#temporada") showTab("season");
+if (location.hash) route();
 if ($("opps")) loadOpps(); // a galeria já estava escolhida da última vez
 }
 </script>
