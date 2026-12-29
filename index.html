@@ -85,6 +85,8 @@ h2 small{font:800 14px Nunito;color:var(--mute)}
 .pts{text-align:center}
 .pts .big{font-size:44px;line-height:.9;color:var(--gold)}
 .pts small{display:block;font-weight:900;font-size:12px;color:var(--mute)}
+.rank{position:absolute;top:-16px;left:14px;background:#443b32;color:var(--ink);border:3px solid var(--line);border-radius:12px;font:15px "Lilita One";padding:2px 10px;box-shadow:0 3px 0 var(--line);z-index:2}
+.rank.r1{background:var(--gold);color:var(--on)}
 .crown{position:absolute;top:-16px;right:14px;background:var(--gold);color:var(--on);border:3px solid var(--line);
   border-radius:12px;font:14px "Lilita One";padding:2px 10px;box-shadow:0 3px 0 var(--line);transform:rotate(4deg)}
 .st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
@@ -144,6 +146,18 @@ h2 small{font:800 14px Nunito;color:var(--mute)}
 .qbar .seg{overflow-x:auto}
 .qbar .seg button{flex:none;padding:8px 13px}
 @media(max-width:640px){.qbar>span{display:none}.qbar .seg button{padding:8px 9px;font-size:14px}}
+#newsbtn{margin-left:22px;min-height:46px}
+#newsbtn[aria-pressed="true"]{background:var(--gold);color:var(--on)}
+#newsbtn b{background:var(--bad);color:var(--on);border-radius:99px;padding:1px 8px;margin-left:4px;font-size:13px}
+@media(max-width:640px){#newsbtn{margin-left:8px;padding:8px 10px;font-size:14px}}
+.news{display:grid;gap:12px}
+.nw{background:linear-gradient(180deg,#2a2520,#231f1a);border:4px solid var(--line);border-radius:18px;box-shadow:0 5px 0 var(--line);padding:12px 14px;overflow-wrap:anywhere}
+.nw.urg{border-color:var(--bad)}
+.nw .hd{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:13px;font-weight:800;color:var(--mute)}
+.nw .hd em{font-style:normal;background:var(--bad);color:var(--on);border-radius:99px;padding:1px 10px;font-weight:900;font-size:12px}
+.nw h3{margin:6px 0;font:900 18px/1.35 Nunito,sans-serif}
+.nw p{margin:0 0 8px;font-size:13px;color:var(--mute)}
+.nw a{color:var(--gold);font-weight:900;font-size:14px;display:inline-block;padding:6px 0}
 .card.opp{background:linear-gradient(180deg,#2b2622,#23201c)}
 .card.opp.on{background:linear-gradient(180deg,#362f29,#2a2520);box-shadow:0 7px 0 var(--line),0 0 0 3px var(--tc),0 0 28px color-mix(in srgb,var(--tc) 55%,transparent)}
 .card.opp.on .av{border-color:var(--tc)}
@@ -349,11 +363,11 @@ dialog::backdrop{background:rgba(10,8,6,.7)}
     </div>
     <label for="sort" class="upd" style="margin:0">Ordenar</label>
     <select id="sort">
+      <option value="gs">Desempenho</option>
       <option value="court">Em quadra primeiro</option>
       <option value="pts">Pontos</option>
       <option value="pm">Saldo (+/-)</option>
       <option value="min">Minutos</option>
-      <option value="gs">Eficiência</option>
     </select>
     <select id="every" aria-label="Intervalo de atualização">
       <option value="5">a cada 5 s</option>
@@ -364,7 +378,7 @@ dialog::backdrop{background:rgba(10,8,6,.7)}
     <button id="now" type="button">Atualizar agora</button>
   </div>
 
-  <div class="qbar" id="qbar" hidden><span>Ver</span><div class="seg" id="qseg" role="group" aria-label="Jogo todo ou um quarto"></div></div>
+  <div class="qbar" id="qbar" hidden><span>Ver</span><div class="seg" id="qseg" role="group" aria-label="Jogo todo ou um quarto"></div><button type="button" id="newsbtn" aria-pressed="false">📰 Notícias</button></div>
 
   <div class="layout">
     <main id="main"></main>
@@ -398,7 +412,7 @@ if (PRINT) { document.body.classList.add("print"); eventId = PRINT; }
 
 const pref = (k, d) => { try { return localStorage.getItem("gsw-" + k) ?? d } catch { return d } };
 const save = (k, v) => { try { localStorage.setItem("gsw-" + k, v) } catch {} };
-$("sort").value = pref("sort", "court");
+$("sort").value = pref("sort2", "gs"); // padrão: do melhor ao pior na partida
 $("every").value = pref("every", "10");
 
 const ymd = d => `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`;
@@ -795,16 +809,102 @@ function paintQ() {
   const ns = Object.keys(qdata).map(Number).sort((a, b) => a - b);
   if (qsel && !qdata[qsel]) qsel = 0;
   $("qbar").hidden = !ns.length;
-  const html = [0, ...ns].map(n => `<button type="button" data-q="${n}" aria-pressed="${n === qsel}" aria-label="${n ? qName(n) : "Jogo todo"}">${n ? (n > 4 ? "OT" + (n - 4) : n + "Q") : "Jogo todo"}</button>`).join("");
+  const html = [0, ...ns].map(n => `<button type="button" data-q="${n}" aria-pressed="${n === qsel && !newsOn}" aria-label="${n ? qName(n) : "Jogo todo"}">${n ? (n > 4 ? "OT" + (n - 4) : n + "Q") : "Jogo todo"}</button>`).join("");
   if ($("qseg").innerHTML !== html) $("qseg").innerHTML = html;
 }
 $("qseg").addEventListener("click", e => {
   const b = e.target.closest("[data-q]"); if (!b || !lastSum) return;
+  newsOn = false; paintNewsBtn();
   qsel = Number(b.dataset.q);
   $("qseg").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", Number(x.dataset.q) === qsel));
   renderMain(); renderShots(lastSum, teams.gs, teams.op, gameState);
   renderDuel(lastSum.boxscore, teams.op.team.abbreviation);
   renderFeed(lastSum.plays, (view === "op" ? teams.op : teams.gs).id);
+});
+
+// ---- notícias do jogo: fontes americanas, título traduzido na hora ----
+// [conta, nome, true = só cobre o Warriors (basta citar um sobrenome)]
+const NEWS_SRC = [["montepoole.bsky.social", "Monte Poole · NBC Sports Bay Area", true], ["nbcswarriors.bsky.social", "NBC Sports Bay Area", true],
+  ["dannyemerman.bsky.social", "Danny Emerman · SF Standard", true], ["sfchronicle.com", "San Francisco Chronicle"], ["nba.com", "NBA"],
+  ["clutchpoints.bsky.social", "ClutchPoints"], ["thesteinline.bsky.social", "Marc Stein"]];
+const URGENT = /injur|locker room|ruled out|(won.t|will not|not) return|questionable|doubtful|sprain|strain|fractur|concussion|\bMRI\b|x-?rays?|eject|suspen|helped off|carried off|limp|leaves? (the )?game|left (the )?game|exit(s|ed)?\b|out (for|vs|tonight|against)|day-to-day|breaking|trade[ds]?\b|waive/i;
+const FLUFF = /podcast|dubs talk|\bbets?\b|betting|\bodds\b|fantasy|tickets|promo|giveaway|subscribe|parlay|sweepstakes|arrivals|jerseys/i;
+let newsOn = false, news = [], newsAt = 0, newsBusy = false, newsOk = false, newsSeen = new Set();
+const PT = {};
+async function toPT(s) {
+  if (PT[s]) return PT[s];
+  const g = async (u, f) => { const c = new AbortController(), k = setTimeout(() => c.abort(), 8000); try { const r = await fetch(u, { signal: c.signal }); if (!r.ok) throw 0; return f(await r.json()); } finally { clearTimeout(k); } };
+  const q = encodeURIComponent(s);
+  try { return PT[s] = await g("https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=pt&dt=t&q=" + q, j => j[0].map(x => x[0]).join("")); } catch {}
+  try { return PT[s] = await g("https://api.mymemory.translated.net/get?langpair=en|pt-br&q=" + q, j => { if (j.responseStatus != 200) throw 0; return j.responseData.translatedText; }); } catch {}
+  return null; // tenta de novo na próxima busca
+}
+const fixPT = s => s.replace(/\b([Oo]) guarda\b/g, "$1 armador").replace(/\bguarda\b/g, "armador").replace(/(será listado |listado |está )?(no |como )?dia a dia/gi, (m, a) => (a || "") + "em avaliação diária");
+const clip = s => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > 240 ? s.slice(0, 237).replace(/\s\S*$/, "") + "…" : s; };
+async function loadNews(force) {
+  if (newsBusy || !lastSum || gameState === "pre" || (!force && Date.now() - newsAt < 60e3)) return;
+  newsBusy = true; newsAt = Date.now();
+  const my = turn, sum = lastSum, { gs, op } = teams;
+  try {
+    const start = +new Date(sum.header.competitions[0].date), plays = sum.plays || [];
+    const end = gameState === "post" ? +new Date(plays.at(-1)?.wallclock || start + 3 * 3600e3) + 3 * 3600e3 : Infinity;
+    const inGame = d => { const x = +new Date(d); return x >= start - 3 * 3600e3 && x <= end; };
+    const re = a => a.length ? new RegExp("\\b(" + a.map(x => x.replace(/[^\p{L}\p{N} ]/gu, ".")).join("|") + ")\\b", "i") : /$^/;
+    const men = [...lists.gs, ...lists.op], nick = [gs, op].map(c => c.team.name || c.team.shortDisplayName).filter(Boolean);
+    const full = re([...nick, ...men.map(p => p.name)]), last = re([...nick, ...men.map(p => p.name.replace(/ (Jr\.?|Sr\.?|I+|IV)$/, "").split(" ").at(-1)).filter(x => x.length > 3)]);
+    const items = [], add = (o) => { if (o.text && inGame(o.date) && !FLUFF.test(o.text)) items.push({ ...o, text: clip(o.text), urg: o.urg ?? URGENT.test(o.text) }); };
+    const jobs = [gs, op].map(async c => { for (const a of (await getJSON(`${API}/news?team=${c.team.id}&limit=30`)).articles || [])
+      if (["HeadlineNews", "Story", "Recap"].includes(a.type)) add({ id: "e" + a.id, src: "ESPN", date: a.published, text: a.headline, url: a.links?.web?.href }); });
+    jobs.push(...NEWS_SRC.map(async ([h, name, beat]) => {
+      for (const f of (await getJSON(`https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?limit=${gameState === "post" ? 100 : 40}&filter=posts_no_replies&actor=${h}`)).feed || []) {
+        if (f.reason) continue; // só o que a própria fonte publicou
+        const p = f.post, x = p.record?.text || "", ext = p.embed?.external?.uri;
+        if (!(beat ? last : full).test(x) || (!beat && h !== "nba.com" && !URGENT.test(x))) continue; // veículos gerais: só o urgente
+        add({ id: p.uri, src: name, date: p.record.createdAt, text: x.replace(/(https?:\/\/)?[\w.-]+\.\w{2,}\/\S*/g, ""), url: ext || `https://bsky.app/profile/${h}/post/${p.uri.split("/").pop()}` });
+      }
+    }));
+    const done = await Promise.allSettled(jobs);
+    // lista oficial de lesões dos dois times (já vem em dados: não precisa traduzir)
+    for (const T of sum.injuries || []) for (const i of T.injuries || []) if (i.date && inGame(i.date)) {
+      const part = String(i.details?.type || "").toLowerCase(), who = i.athlete?.displayName;
+      items.push({ id: "i" + who + i.date, src: "Lista de lesões · ESPN", date: i.date, urg: true, text: `${who}: ${i.status}${part ? " (" + part + ")" : ""}`,
+        pt: `${who} (${T.team?.abbreviation || ""}): ${(INJ[i.status] || [i.status])[0]}${part ? " · " + (BODY[part] || part) : ""}`, url: i.athlete?.links?.[0]?.href });
+    }
+    const uniq = [...new Map(items.map(i => [i.url && i.src === "ESPN" ? i.url : i.id, i])).values()].sort((a, b) => new Date(b.date) - new Date(a.date));
+    // poucas e boas: até 10 urgentes + as 6 mais recentes das outras
+    let other = 0, urg = 0; const pick = uniq.filter(i => i.urg ? ++urg <= 10 : ++other <= 4);
+    await Promise.all(pick.map(async i => { if (i.pt) return; const s = await toPT(i.text); if (s) i.pt = fixPT(s); }));
+    if (my !== turn) return;
+    if (done.every(d => d.status === "rejected")) throw 0;
+    for (const i of pick) { // em que momento do jogo saiu
+      const d = +new Date(i.date); const pl = plays.findLast(p => p.wallclock && +new Date(p.wallclock) <= d);
+      const fim = gameState === "post" && pl === plays.at(-1);
+      i.when = !pl ? "antes do jogo" : fim ? "depois do jogo" : `${pl.period?.number > 4 ? "OT" : pl.period?.number + "Q"} ${pl.clock?.displayValue || ""}`;
+    }
+    news = pick; newsOk = true;
+  } catch { if (my === turn) newsOk = false; }
+  finally { newsBusy = false; if (my === turn) { if (newsOn) renderNews(); paintNewsBtn(); } else loadNews(true); }
+}
+function paintNewsBtn() {
+  if (newsOn) news.forEach(i => newsSeen.add(i.id));
+  const n = news.filter(i => !newsSeen.has(i.id)).length;
+  $("newsbtn").setAttribute("aria-pressed", newsOn);
+  $("newsbtn").innerHTML = "📰 Notícias" + (n ? ` <b aria-label="${n} novas">${n}</b>` : "");
+}
+function renderNews() {
+  const ago = d => { const m = Math.max(0, Math.round((Date.now() - new Date(d)) / 60e3)); return m < 1 ? "agora" : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m / 60)} h` : new Date(d).toLocaleDateString("pt-BR"); };
+  const safe = u => /^https?:\/\//i.test(u || "") ? u : "";
+  $("main").innerHTML = `<h2>Notícias do jogo <small>${gameState === "in" ? "procura novas a cada minuto" : "as que saíram perto do jogo"}</small></h2>
+    ${!news.length ? `<div class="box msg"><span class="big">${newsBusy || !newsAt ? "Procurando notícias…" : newsOk ? "Nenhuma notícia deste jogo" : "Não consegui buscar agora"}</span>${newsBusy || !newsAt ? "" : newsOk ? (gameState === "in" ? "Quando sair algo importante, aparece aqui." : "As fontes só guardam as notícias mais recentes.") : "Vou tentar de novo em instantes."}</div>`
+    : `<div class="news">${news.map(i => `<article class="nw ${i.urg ? "urg" : ""}"><div class="hd">${i.urg ? "<em>IMPORTANTE</em>" : ""}<span>${esc(i.src)}</span><span>${esc(ago(i.date))} · ${esc(i.when)}</span></div>
+      <h3>${esc(i.pt || i.text)}</h3>${i.pt ? `<p lang="en">Original: ${esc(i.text)}</p>` : "<p>Ainda sem tradução</p>"}
+      ${safe(i.url) ? `<a href="${esc(safe(i.url))}" target="_blank" rel="noopener noreferrer">Abrir a notícia original ↗</a>` : ""}</article>`).join("")}</div>
+      <div class="upd" style="font-size:12px;margin-top:10px">Tradução automática. Fontes: ESPN, NBA, NBC Sports Bay Area, SF Standard, San Francisco Chronicle, ClutchPoints e Marc Stein.</div>`}`;
+}
+$("newsbtn").addEventListener("click", () => {
+  newsOn = !newsOn; paintNewsBtn(); paintQ();
+  if (newsOn) loadNews();
+  renderMain();
 });
 
 async function findGame() {
@@ -890,11 +990,12 @@ function tickCountdown(when) {
   f(); cdTimer = setInterval(f, 1000);
 }
 
-function card(p, mvp, opp) {
+function card(p, mvp, opp, rank) {
   const fgp = p.fga ? Math.round(p.fgm / p.fga * 100) + "%" : "–";
   const w = Math.min(Math.abs(p.pm), 20) / 20 * 50;
   const initials = p.name.split(" ").map(w => w[0]).slice(0, 2).join("");
   return `<div class="card ${p.on ? "on" : "bench"} ${opp ? "opp" : ""}" data-id="${esc(p.id)}" ${opp ? teamVars() : ""}>
+    ${rank ? `<div class="rank r${rank}">${rank}º</div>` : ""}
     ${mvp ? `<div class="crown">★ MVP</div>` : ""}
     <div class="top">
       <div class="av"><span ${p.img ? "hidden" : ""}>${esc(initials)}</span>${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy" onerror="this.previousElementSibling.hidden=false;this.remove()">` : ""}</div>
@@ -944,7 +1045,7 @@ function renderPlayers(players, state) {
   }
   const played = players.filter(p => !p.dnp), out = players.filter(p => p.dnp);
   const mode = PRINT ? "pts" : $("sort").value;
-  const by = { pts: (a,b) => b.pts - a.pts, pm: (a,b) => b.pm - a.pm, min: (a,b) => b.min - a.min, gs: (a,b) => b.gs - a.gs,
+  const by = { pts: (a,b) => b.pts - a.pts, pm: (a,b) => b.pm - a.pm, min: (a,b) => b.min - a.min, gs: (a,b) => b.gs - a.gs || b.min - a.min,
                court: (a,b) => b.min - a.min };
   const mvpId = played.length ? [...played].sort(by.gs)[0].id : null;
   const sorted = [...played].sort(by[mode]);
@@ -957,7 +1058,9 @@ function renderPlayers(players, state) {
     html = (on.length ? `<h2>${who}Em quadra <small>${on.length} jogadores</small></h2><div class="grid">${on.map(p => mk(p, p.id === mvpId)).join("")}</div>` : "")
          + (bench.length ? `<h2>${who}${state === "post" ? "Elenco" : "Banco"} <small>${bench.length} jogadores</small></h2><div class="grid">${bench.map(p => mk(p, p.id === mvpId)).join("")}</div>` : "");
   } else {
-    html = `<h2>${who}Jogadores <small>${sorted.length}</small></h2><div class="grid">${sorted.map(p => mk(p, p.id === mvpId)).join("")}</div>`;
+    const perf = mode === "gs";
+    html = `<h2>${who}${perf ? "Desempenho" : "Jogadores"} <small>${perf ? (qsel ? "do melhor ao pior no quarto" : "do melhor ao pior na partida") : sorted.length}</small></h2><div class="grid"${perf ? ' style="row-gap:26px;padding-top:8px"' : ""}>${sorted.map((p, i) => card(p, p.id === mvpId, opp, perf ? i + 1 : 0)).join("")}</div>`;
+    if (perf) html += `<div class="upd" style="font-size:12px;margin-top:12px;color:var(--mute);font-weight:800">O desempenho junta tudo: pontos, rebotes, assistências, roubos e tocos somam; arremessos errados, turnovers e faltas descontam.</div>`;
   }
   if (out.length) html += `<h2>${qsel ? "Não entraram neste quarto" : "Não jogaram"} <small>${out.length}</small></h2><div class="dnp">${out.map(p => `<span>${esc(p.short)} · ${esc(reasonPt(p.reason))}</span>`).join("")}</div>`;
   $("main").innerHTML = html;
@@ -1033,7 +1136,7 @@ function schedule() {
 let pastId = null, turn = 0; // turn: descarta respostas de uma tela que já foi trocada
 window.setGame = id => {
   if (id === pastId) return;
-  pastId = id; eventId = id; turn++; qsel = 0; qdata = {}; paintQ();
+  pastId = id; eventId = id; turn++; qsel = 0; qdata = {}; newsOn = false; news = []; newsAt = 0; newsOk = false; newsSeen = new Set(); paintNewsBtn(); paintQ();
   prev = {}; firstLoad = true; gameState = "pre"; lastSum = null; lists = { gs: [], op: [] };
   clearInterval(cdTimer);
   $("hud").innerHTML = `<div class="msg" style="grid-column:1/-1"><span class="big">Carregando o jogo…</span></div>`;
@@ -1050,7 +1153,7 @@ async function update() {
       const ev = await findGame();
       if (my !== turn) return;
       if (!ev) { $("hud").innerHTML = `<div class="msg" style="grid-column:1/-1"><span class="big">Sem jogo do Warriors nos próximos dias</span>Vou continuar verificando.</div>`; gameState = "pre"; return; }
-      if (ev.id !== eventId) { eventId = ev.id; prev = {}; firstLoad = true; qsel = 0; }
+      if (ev.id !== eventId) { eventId = ev.id; prev = {}; firstLoad = true; qsel = 0; news = []; newsAt = 0; newsSeen = new Set(); paintNewsBtn(); }
     }
     const sum = await getJSON(`${API}/summary?event=${eventId}`);
     if (my !== turn) return;
@@ -1065,8 +1168,10 @@ async function update() {
     document.title = state === "pre" ? "Warriors ao vivo · próximo jogo"
       : `${state === "post" ? "Final · " : ""}GSW ${gs.score} x ${op.score} ${op.team.abbreviation}${state === "in" ? " · " + (comp.status.period > 4 ? "OT" : comp.status.period + "ºQ") : ""}`;
     if (view === "prints") { if (!$("opps")) showPrints(); }
+    else if (newsOn && state !== "pre") renderNews();
     else if (state === "pre" && !lists[view].length) renderPreview(sum, gs, op);
     else renderPlayers(shown(), state);
+    if (state === "pre") newsOn = false; else if (!PRINT) loadNews();
     renderMomentum(sum, gs, op, state);
     renderShots(sum, gs, op, state);
     renderNext();
@@ -1109,6 +1214,7 @@ function paintSeg() {
   $("feedtitle").textContent = "Feed do " + (view === "op" ? (teams.op?.team?.shortDisplayName || teams.op?.team?.name || "adversário") : "Warriors");
 }
 document.querySelectorAll("#teamseg button").forEach(b => b.addEventListener("click", () => {
+  newsOn = false; paintNewsBtn(); paintQ();
   view = b.dataset.team; try { localStorage.setItem("gsw-view", view); } catch {}
   paintSeg();
   if (view === "prints") showPrints(); else renderMain();
@@ -1117,8 +1223,9 @@ document.querySelectorAll("#teamseg button").forEach(b => b.addEventListener("cl
 }));
 function showPrints() { $("main").innerHTML = `<div id="opps"><div class="box msg"><span class="big">Carregando…</span></div></div>`; window.loadOpps?.(); }
 if (view === "prints") showPrints();
-$("sort").addEventListener("change", () => { save("sort", $("sort").value); if (view !== "prints") renderMain(); });
+$("sort").addEventListener("change", () => { save("sort2", $("sort").value); if (view !== "prints") renderMain(); });
 function renderMain() {
+  if (newsOn) return renderNews();
   if (gameState === "pre" && !lists[view]?.length && lastSum && teams.op) renderPreview(lastSum, teams.gs, teams.op);
   else renderPlayers(shown(), gameState);
 }
