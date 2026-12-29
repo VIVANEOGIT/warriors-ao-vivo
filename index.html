@@ -8,25 +8,25 @@
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#f8f3e8; --bg2:#f2eadb; --panel:#efe5d2; --line:#c9a983;
-  --blue:#c9a77f; --gold:#7a4a1f; --ink:#2b1d12; --mute:#5f4a36;
-  --good:#4f8a4a; --bad:#b9503f; --opp:#c8102e;
+  color-scheme:dark; --bg:#1a1714; --bg2:#211d19; --panel:#302a24; --line:#4b4138; --on:#211810;
+  --blue:#443b32; --gold:#d6a468; --ink:#e4dbcd; --mute:#b3a694;
+  --good:#86b07c; --bad:#e2937f; --opp:#b8604f;
 }
 *{box-sizing:border-box;min-width:0}
 body{margin:0;color:var(--ink);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font:16px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip;
-  background:radial-gradient(1200px 600px at 50% -10%,#fdfaf4 0%,transparent 60%),
-             #f8f3e8;min-height:100vh}
+  background:radial-gradient(1200px 600px at 50% -10%,#26211c 0%,transparent 60%),
+             #1a1714;min-height:100vh}
 h1,h2,.big,.score,.num{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;letter-spacing:.5px}
 .wrap{max-width:1300px;margin:0 auto;padding:16px}
 
 /* HUD do placar */
 .hud{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;
-  background:linear-gradient(180deg,#f6efe2,#ece0cb);border:4px solid var(--line);border-radius:26px;
-  box-shadow:0 8px 0 var(--line),inset 0 3px 0 rgba(110,75,40,.18);padding:16px 20px}
+  background:linear-gradient(180deg,#2d2721,#25201b);border:4px solid var(--line);border-radius:26px;
+  box-shadow:0 8px 0 var(--line),inset 0 3px 0 rgba(232,212,186,.05);padding:16px 20px}
 .team{display:flex;align-items:center;gap:14px}
 .team.r{flex-direction:row-reverse;text-align:right}
 .crest{flex:none;width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font:28px "Lilita One";
-  border:4px solid var(--line);box-shadow:0 5px 0 var(--line),inset 0 -6px 0 rgba(140,100,55,.09)}
+  border:4px solid var(--line);box-shadow:0 5px 0 var(--line),inset 0 -6px 0 rgba(232,205,170,.09)}
 .crest.gs{background:var(--blue);color:var(--gold)}
 .tname{font-family:"Lilita One";font-size:clamp(18px,2.6vw,28px);line-height:1.05}
 .trec{color:var(--mute);font-size:13px;font-weight:800}
@@ -36,12 +36,12 @@ h1,h2,.big,.score,.num{font-family:"Lilita One",Nunito,sans-serif;font-weight:40
 .clock{font:clamp(26px,4vw,40px)/1 "Lilita One"}
 .per{font-weight:900;color:var(--gold)}
 .pill{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:3px 12px;border-radius:99px;
-  border:3px solid var(--line);font-weight:900;font-size:13px;background:#d9c6a6}
-.pill.live{background:var(--bad)}
-.pill.live::before{content:"";width:9px;height:9px;border-radius:50%;background:#fff;animation:pulse 1.2s infinite}
+  border:3px solid var(--line);font-weight:900;font-size:13px;background:#443b32}
+.pill.live{background:var(--bad);color:var(--on)}
+.pill.live::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--on);animation:pulse 1.2s infinite}
 @keyframes pulse{50%{opacity:.2}}
 .lines{display:flex;justify-content:center;gap:6px;margin-top:10px;flex-wrap:wrap}
-.lines div{background:rgba(140,100,55,.10);border-radius:10px;padding:2px 8px;font-size:12px;font-weight:800;color:var(--mute)}
+.lines div{background:rgba(232,205,170,.10);border-radius:10px;padding:2px 8px;font-size:12px;font-weight:800;color:var(--mute)}
 .lines b{color:var(--ink)}
 
 /* barra de controle */
@@ -59,58 +59,58 @@ h2 small{font:800 14px Nunito;color:var(--mute)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
 
 /* card de herói */
-.card{position:relative;background:linear-gradient(180deg,#fdf9f1,#f1e7d6);border:4px solid var(--line);border-radius:22px;
+.card{position:relative;background:linear-gradient(180deg,#2a2520,#231f1a);border:4px solid var(--line);border-radius:22px;
   box-shadow:0 7px 0 var(--line);padding:14px;transition:transform .2s}
 .card:hover{transform:translateY(-3px)}
-.card.on{background:linear-gradient(180deg,#fefbf4,#f0e4cf);
-  box-shadow:0 7px 0 var(--line),0 0 0 3px var(--gold),0 0 28px rgba(176,125,74,.45)}
+.card.on{background:linear-gradient(180deg,#352d25,#2a241e);
+  box-shadow:0 7px 0 var(--line),0 0 0 3px var(--gold),0 0 28px rgba(214,164,104,.22)}
 .card.bench{filter:saturate(.75)}
 .card.flash{animation:flash .9s}
-@keyframes flash{30%{transform:scale(1.04);box-shadow:0 7px 0 var(--line),0 0 0 4px #fff,0 0 40px #fff}}
+@keyframes flash{30%{transform:scale(1.04);box-shadow:0 7px 0 var(--line),0 0 0 4px #e3bd8a,0 0 26px rgba(214,164,104,.6)}}
 .top{display:flex;gap:12px;align-items:center}
 .av{position:relative;flex:none;width:74px;height:74px;border-radius:50%;border:4px solid var(--line);
-  background:#ece2cf;overflow:hidden;box-shadow:0 4px 0 var(--line)}
+  background:#3a332c;overflow:hidden;box-shadow:0 4px 0 var(--line)}
 .on .av{border-color:var(--gold)}
 .av img{width:130%;margin-left:-15%;margin-top:4px}
 .av span[hidden]{display:none}
 .av span{position:absolute;inset:0;display:grid;place-items:center;font:26px "Lilita One";color:var(--gold)}
-.jer{position:absolute;left:60px;top:66px;background:var(--gold);color:#fff;border:3px solid var(--line);
+.jer{position:absolute;left:60px;top:66px;background:var(--gold);color:var(--on);border:3px solid var(--line);
   border-radius:10px;font:15px "Lilita One";padding:0 6px;z-index:2}
 .who{flex:1}
 .nm{font:20px/1.05 "Lilita One"}
 .pos{font-size:13px;font-weight:800;color:var(--mute)}
 .tag{display:inline-block;margin-top:4px;font-size:11px;font-weight:900;padding:1px 8px;border-radius:99px;border:2px solid var(--line)}
-.tag.oc{background:var(--good);color:#fff}
-.tag.bn{background:#cdb795}
+.tag.oc{background:var(--good);color:var(--on)}
+.tag.bn{background:#4b4138}
 .pts{text-align:center}
 .pts .big{font-size:44px;line-height:.9;color:var(--gold)}
 .pts small{display:block;font-weight:900;font-size:12px;color:var(--mute)}
-.crown{position:absolute;top:-16px;right:14px;background:var(--gold);color:#fff;border:3px solid var(--line);
+.crown{position:absolute;top:-16px;right:14px;background:var(--gold);color:var(--on);border:3px solid var(--line);
   border-radius:12px;font:14px "Lilita One";padding:2px 10px;box-shadow:0 3px 0 var(--line);transform:rotate(4deg)}
 .st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
-.st div{background:rgba(140,100,55,.10);border-radius:12px;padding:6px 4px;text-align:center}
+.st div{background:rgba(232,205,170,.10);border-radius:12px;padding:6px 4px;text-align:center}
 .st b{display:block;font:22px/1.1 "Lilita One"}
 .st i{font-style:normal;font-size:11px;font-weight:900;color:var(--mute)}
 .st em{font-style:normal;font-size:11px;color:var(--gold);font-weight:900}
 .pm{margin-top:12px}
 .pm .lbl{display:flex;justify-content:space-between;font-size:12px;font-weight:900;color:var(--mute)}
 .pm .lbl b{font:18px "Lilita One"}
-.track{position:relative;height:16px;margin-top:4px;background:#efe6d6;border:3px solid var(--line);border-radius:99px;overflow:hidden}
-.track::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:rgba(110,75,40,.4)}
+.track{position:relative;height:16px;margin-top:4px;background:#1c1815;border:3px solid var(--line);border-radius:99px;overflow:hidden}
+.track::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:rgba(232,212,186,.4)}
 .fill{position:absolute;top:0;bottom:0;border-radius:99px;transition:all .6s}
-.fill.p{left:50%;background:linear-gradient(90deg,#6fa565,var(--good))}
-.fill.n{right:50%;background:linear-gradient(270deg,#c96a58,var(--bad))}
+.fill.p{left:50%;background:linear-gradient(90deg,#6c9563,var(--good))}
+.fill.n{right:50%;background:linear-gradient(270deg,#bd6c5b,var(--bad))}
 .pos-c{color:var(--good)}.neg-c{color:var(--bad)}
 .float{position:absolute;left:50%;top:30%;font:26px "Lilita One";color:var(--gold);
   pointer-events:none;animation:up 1.6s forwards;z-index:5;white-space:nowrap}
 @keyframes up{from{opacity:1;transform:translate(-50%,0) scale(.7)}20%{transform:translate(-50%,-10px) scale(1.2)}to{opacity:0;transform:translate(-50%,-70px)}}
 
 .dnp{display:flex;flex-wrap:wrap;gap:8px}
-.dnp span{background:rgba(140,100,55,.12);border:2px solid var(--line);border-radius:99px;padding:4px 12px;font-size:13px;font-weight:800;color:var(--mute)}
+.dnp span{background:rgba(232,205,170,.12);border:2px solid var(--line);border-radius:99px;padding:4px 12px;font-size:13px;font-weight:800;color:var(--mute)}
 
 /* painel lateral */
 .side{display:grid;gap:22px}
-.box{background:linear-gradient(180deg,#fcf8f0,#f1e8d8);border:4px solid var(--line);border-radius:22px;box-shadow:0 7px 0 var(--line);padding:14px}
+.box{background:linear-gradient(180deg,#28231e,#221e19);border:4px solid var(--line);border-radius:22px;box-shadow:0 7px 0 var(--line);padding:14px}
 .box h2{margin:0 0 10px;font-size:22px}
 .duel{display:grid;gap:10px}
 .duel .row .lb{display:flex;justify-content:space-between;font-weight:900;font-size:14px}
@@ -118,13 +118,13 @@ h2 small{font:800 14px Nunito;color:var(--mute)}
 .vs{display:flex;height:14px;border:3px solid var(--line);border-radius:99px;overflow:hidden;margin-top:3px}
 .vs .a{background:var(--gold)}.vs .b{background:var(--opp)}
 .feed{display:grid;gap:8px;max-height:520px;overflow-y:auto}
-.ev{display:flex;gap:10px;align-items:flex-start;background:rgba(140,100,55,.09);border-radius:12px;padding:8px 10px;font-size:14px}
+.ev{display:flex;gap:10px;align-items:flex-start;background:rgba(232,205,170,.09);border-radius:12px;padding:8px 10px;font-size:14px}
 .ev .tm{flex:none;font:13px "Lilita One";color:var(--mute);width:52px}
 .ev.sc{border-left:5px solid var(--gold)}
 .ev.sc b{color:var(--gold)}
 .msg{text-align:center;padding:40px 16px;font-weight:800;color:var(--mute)}
 .msg .big{display:block;font-size:34px;color:var(--ink);margin-bottom:6px}
-.err{background:var(--bad);color:#fff;border:3px solid var(--line);border-radius:14px;padding:8px 12px;font-weight:800;margin-top:12px;display:none}
+.err{background:var(--bad);color:var(--on);border:3px solid var(--line);border-radius:14px;padding:8px 12px;font-weight:800;margin-top:12px;display:none}
 @media(max-width:640px){
   .hud{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:12px}
   .mid{grid-column:1/-1;order:-1}
@@ -138,10 +138,10 @@ h2 small{font:800 14px Nunito;color:var(--mute)}
 .seg{display:inline-flex;max-width:100%;border:3px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 4px 0 var(--line)}
 .seg button{border:0;border-radius:0;box-shadow:none;min-height:40px;background:var(--panel)}
 .seg button+button{border-left:3px solid var(--line)}
-.seg button[aria-pressed="true"]{background:var(--gold);color:#fff}
-.seg button.opp[aria-pressed="true"]{background:var(--tc,#c8102e);color:var(--tci,#fff)}
-.card.opp{background:linear-gradient(180deg,#efe6d8,#e2d6c4)}
-.card.opp.on{background:linear-gradient(180deg,#f2e9db,#e6d9c5);box-shadow:0 7px 0 var(--line),0 0 0 3px var(--tc),0 0 28px color-mix(in srgb,var(--tc) 55%,transparent)}
+.seg button[aria-pressed="true"]{background:var(--gold);color:var(--on)}
+.seg button.opp[aria-pressed="true"]{background:var(--tc,#b8604f);color:var(--tci,#fff)}
+.card.opp{background:linear-gradient(180deg,#2b2622,#23201c)}
+.card.opp.on{background:linear-gradient(180deg,#362f29,#2a2520);box-shadow:0 7px 0 var(--line),0 0 0 3px var(--tc),0 0 28px color-mix(in srgb,var(--tc) 55%,transparent)}
 .card.opp.on .av{border-color:var(--tc)}
 .card.opp .jer{background:var(--tc);color:var(--tci)}
 .card.opp .pts .big{color:var(--ink)}
@@ -155,8 +155,8 @@ body.print *{animation:none!important;transition:none!important}
 
 /* aba adversários */
 .prints{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:18px}
-.pr{background:linear-gradient(180deg,#fdf9f1,#f1e7d6);border:4px solid var(--line);border-radius:20px;box-shadow:0 6px 0 var(--line);overflow:hidden;display:flex;flex-direction:column}
-.pr button.th{padding:0;border:0;border-radius:0;box-shadow:none;background:#f8f3e8;display:block;aspect-ratio:16/10;overflow:hidden;width:100%}
+.pr{background:linear-gradient(180deg,#2a2520,#231f1a);border:4px solid var(--line);border-radius:20px;box-shadow:0 6px 0 var(--line);overflow:hidden;display:flex;flex-direction:column}
+.pr button.th{padding:0;border:0;border-radius:0;box-shadow:none;background:#1a1714;display:block;aspect-ratio:16/10;overflow:hidden;width:100%}
 .pr img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
 .pr .pi{padding:10px 12px;display:grid;gap:2px}
 .pr .pt{font:19px/1.15 "Lilita One"}
@@ -169,7 +169,7 @@ body.print *{animation:none!important;transition:none!important}
 /* abas */
 .tabs{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
 .tabs button{font:18px "Lilita One";letter-spacing:.5px;padding:8px 18px}
-.tabs button[aria-selected="true"]{background:var(--gold);color:#fff}
+.tabs button[aria-selected="true"]{background:var(--gold);color:var(--on)}
 [hidden]{display:none!important}
 
 /* temporada */
@@ -179,33 +179,33 @@ body.print *{animation:none!important;transition:none!important}
 .rec .big{font-size:clamp(56px,9vw,92px);line-height:.9;color:var(--gold)}
 .rec small{display:block;font-weight:900;color:var(--mute)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
-.tile{background:rgba(140,100,55,.10);border-radius:14px;padding:8px 10px}
+.tile{background:rgba(232,205,170,.10);border-radius:14px;padding:8px 10px}
 .tile i{display:block;font-style:normal;font-size:12px;font-weight:900;color:var(--mute)}
 .tile b{font:24px/1.1 "Lilita One"}
 .streak{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
-.streak span{width:22px;height:22px;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center;font:12px "Lilita One";color:#fff}
+.streak span{width:22px;height:22px;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center;font:12px "Lilita One";color:var(--on)}
 .streak .w{background:var(--good)}.streak .l{background:var(--bad)}
 .syncline{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px;color:var(--mute);font-weight:800;font-size:13px}
 .syncline button{min-height:36px;padding:4px 12px;font-size:13px}
 
 .chart{position:relative;display:flex;align-items:stretch;gap:2px;height:190px;padding:8px 0}
 .chart .col{position:relative;flex:1;display:flex;flex-direction:column;cursor:pointer;border-radius:4px}
-.chart .col:hover,.chart .col:focus-visible{background:rgba(110,75,40,.08);outline:none}
+.chart .col:hover,.chart .col:focus-visible{background:rgba(232,212,186,.08);outline:none}
 .chart .half{flex:1;display:flex;flex-direction:column;justify-content:flex-end}
 .chart .half.dn{justify-content:flex-start}
 .chart .bk{margin:0 15%;min-height:2px}
 .chart .up .bk{background:var(--good);border-radius:4px 4px 0 0}
 .chart .dn .bk{background:var(--bad);border-radius:0 0 4px 4px}
 .chart.pts .bk{background:var(--gold);border-radius:4px 4px 0 0}
-.chart .axis{position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(110,75,40,.35);pointer-events:none}
+.chart .axis{position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(232,212,186,.35);pointer-events:none}
 .chart-legend{display:flex;gap:16px;font-size:12px;font-weight:800;color:var(--mute);margin-top:4px;flex-wrap:wrap}
 .chart-legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
-.tip{position:fixed;z-index:50;pointer-events:none;background:#fdfaf4;border:3px solid var(--gold);border-radius:12px;padding:6px 10px;
+.tip{position:fixed;z-index:50;pointer-events:none;background:#231f1a;border:3px solid var(--gold);border-radius:12px;padding:6px 10px;
   font-size:13px;font-weight:800;max-width:240px;box-shadow:0 4px 0 var(--line)}
 .tip b{font-family:"Lilita One";font-weight:400;font-size:16px}
 
 .leaders{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
-.ld{display:flex;gap:10px;align-items:center;background:linear-gradient(180deg,#fdf9f1,#f1e7d6);border:4px solid var(--line);
+.ld{display:flex;gap:10px;align-items:center;background:linear-gradient(180deg,#2a2520,#231f1a);border:4px solid var(--line);
   border-radius:18px;box-shadow:0 5px 0 var(--line);padding:10px;cursor:pointer;text-align:left;color:var(--ink);font:inherit;min-height:0}
 .ld .av{width:56px;height:56px;border-width:3px}
 .ld .k{font-size:12px;font-weight:900;color:var(--mute)}
@@ -213,34 +213,34 @@ body.print *{animation:none!important;transition:none!important}
 .ld .n{font-weight:900;font-size:14px}
 
 .tablebar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
-.tablebar button[aria-pressed="true"]{background:var(--gold);color:#fff}
-.tw{overflow-x:auto;border:4px solid var(--line);border-radius:18px;box-shadow:0 6px 0 var(--line);background:#fdfaf4}
+.tablebar button[aria-pressed="true"]{background:var(--gold);color:var(--on)}
+.tw{overflow-x:auto;border:4px solid var(--line);border-radius:18px;box-shadow:0 6px 0 var(--line);background:#231f1a}
 table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
-th,td{padding:8px 9px;text-align:right;white-space:nowrap;border-bottom:1px solid rgba(110,75,40,.07)}
-th{position:sticky;top:0;background:#f2e9da;font-size:12px;font-weight:900;color:var(--mute);cursor:pointer;user-select:none}
+th,td{padding:8px 9px;text-align:right;white-space:nowrap;border-bottom:1px solid rgba(232,212,186,.07)}
+th{position:sticky;top:0;background:#2e2822;font-size:12px;font-weight:900;color:var(--mute);cursor:pointer;user-select:none}
 th.sorted{color:var(--gold)}
-th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:#fdfaf4;z-index:1}
-th:first-child{background:#f2e9da;z-index:2}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:#231f1a;z-index:1}
+th:first-child{background:#2e2822;z-index:2}
 tbody tr{cursor:pointer}
-tbody tr:hover td{background:#f5ecdc}
+tbody tr:hover td{background:#332c25}
 td .mini{display:flex;align-items:center;gap:8px;font-weight:900}
-td .mini img{width:34px;height:34px;border-radius:50%;background:#ece2cf;object-fit:cover;object-position:top}
+td .mini img{width:34px;height:34px;border-radius:50%;background:#3a332c;object-fit:cover;object-position:top}
 td.hl{color:var(--gold);font-weight:900}
 
 .games{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
 .gm{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;color:var(--ink);font:inherit;
-  background:linear-gradient(180deg,#fdf9f1,#f1e7d6);border:4px solid var(--line);border-radius:16px;box-shadow:0 5px 0 var(--line);padding:8px 10px;min-height:0}
-.gm .res{font:20px "Lilita One";width:36px;height:36px;border-radius:10px;border:3px solid var(--line);display:grid;place-items:center;color:#fff}
+  background:linear-gradient(180deg,#2a2520,#231f1a);border:4px solid var(--line);border-radius:16px;box-shadow:0 5px 0 var(--line);padding:8px 10px;min-height:0}
+.gm .res{font:20px "Lilita One";width:36px;height:36px;border-radius:10px;border:3px solid var(--line);display:grid;place-items:center;color:var(--on)}
 .gm .res.w{background:var(--good)}.gm .res.l{background:var(--bad)}
-@media(min-width:701px) and (max-width:1150px){.score{font-size:clamp(38px,4.8vw,56px)}.team .tname{font-size:clamp(16px,2.1vw,24px)}}
+@media(min-width:701px) and (max-width:1150px){.score{font-size:clamp(38px,4.8vw,56px)}.team .tname{font-size:clamp(15px,1.75vw,22px)}}
 #pastbar{margin-bottom:14px}
 .gm .op{font-weight:900;line-height:1.2}
 .gm .dt{font-size:12px;font-weight:800;color:var(--mute)}
 .gm .sc{font:20px "Lilita One"}
 
-dialog{width:min(1000px,96vw);max-height:92vh;padding:0;border:4px solid var(--line);border-radius:24px;background:#f8f3e8;color:var(--ink);box-shadow:0 10px 0 var(--line)}
-dialog::backdrop{background:rgba(70,50,30,.45)}
-.dlg-h{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:12px;padding:14px 16px;background:linear-gradient(180deg,#f6efe2,#ece0cb);border-bottom:4px solid var(--line)}
+dialog{width:min(1000px,96vw);max-height:92vh;padding:0;border:4px solid var(--line);border-radius:24px;background:#1a1714;color:var(--ink);box-shadow:0 10px 0 var(--line)}
+dialog::backdrop{background:rgba(10,8,6,.7)}
+.dlg-h{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:12px;padding:14px 16px;background:linear-gradient(180deg,#2d2721,#25201b);border-bottom:4px solid var(--line)}
 .dlg-h h2{margin:0;flex:1;font-size:24px}
 .dlg-b{padding:16px;display:grid;gap:18px}
 .dlg-b h3{font:20px "Lilita One";font-weight:400;margin:0 0 8px}
@@ -250,7 +250,7 @@ dialog::backdrop{background:rgba(70,50,30,.45)}
 .next .hd{font:16px "Lilita One";color:var(--mute);margin:0 0 8px;letter-spacing:.5px}
 .nx{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x mandatory}
 .nx .g{flex:0 0 auto;scroll-snap-align:start;display:flex;align-items:center;gap:10px;min-width:210px;
-  background:linear-gradient(180deg,#fdf9f1,#f1e7d6);border:3px solid var(--line);border-radius:16px;box-shadow:0 4px 0 var(--line);padding:8px 12px}
+  background:linear-gradient(180deg,#2a2520,#231f1a);border:3px solid var(--line);border-radius:16px;box-shadow:0 4px 0 var(--line);padding:8px 12px}
 .nx img,.logo{width:36px;height:36px;object-fit:contain;flex:none}
 .nx .o{font-weight:900;line-height:1.15}
 .nx .d{font-size:12px;font-weight:800;color:var(--mute)}
@@ -259,9 +259,9 @@ dialog::backdrop{background:rgba(70,50,30,.45)}
 /* momento do jogo */
 .wp{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:900;font-size:13px;color:var(--mute)}
 .wp b{font:30px/1 "Lilita One";color:var(--gold)}
-.wpc{display:block;width:100%;height:90px;margin-top:6px;background:rgba(140,100,55,.09);border-radius:12px}
+.wpc{display:block;width:100%;height:90px;margin-top:6px;background:rgba(232,205,170,.09);border-radius:12px}
 .mtiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
-.mtiles div{background:rgba(140,100,55,.10);border-radius:12px;padding:6px 8px}
+.mtiles div{background:rgba(232,205,170,.10);border-radius:12px;padding:6px 8px}
 .mtiles i{display:block;font-style:normal;font-size:11px;font-weight:900;color:var(--mute)}
 .mtiles b{font:20px/1.15 "Lilita One"}
 
@@ -269,21 +269,21 @@ dialog::backdrop{background:rgba(70,50,30,.45)}
 .pv{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}
 .pv .box h2{font-size:20px}
 .chance .bar{display:flex;height:22px;border:3px solid var(--line);border-radius:99px;overflow:hidden;margin:8px 0 6px}
-.chance .bar div{display:grid;place-items:center;font:13px "Lilita One";color:#fff}
+.chance .bar div{display:grid;place-items:center;font:13px "Lilita One";color:var(--on)}
 .chance .lb{display:flex;justify-content:space-between;font-weight:900;font-size:14px}
-.lrow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(110,75,40,.08)}
+.lrow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(232,212,186,.08)}
 .lrow:last-child{border:0}
 .lrow .k{font-size:11px;font-weight:900;color:var(--mute);text-align:center}
 .lp{display:flex;align-items:center;gap:8px}
 .lp.r{flex-direction:row-reverse;text-align:right}
-.lp img{width:40px;height:40px;border-radius:50%;background:#ece2cf;object-fit:cover;object-position:top;border:2px solid var(--line);flex:none}
+.lp img{width:40px;height:40px;border-radius:50%;background:#3a332c;object-fit:cover;object-position:top;border:2px solid var(--line);flex:none}
 .lp b{font:22px/1 "Lilita One";color:var(--gold)}
 .lp small{display:block;font-weight:800;font-size:12px;line-height:1.2}
 .form{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px}
-.form span{border:2px solid var(--line);border-radius:10px;padding:2px 7px;font-size:12px;font-weight:900;color:#fff}
+.form span{border:2px solid var(--line);border-radius:10px;padding:2px 7px;font-size:12px;font-weight:900;color:var(--on)}
 .form .w{background:var(--good)}.form .l{background:var(--bad)}
 .inj{display:grid;gap:6px;margin-bottom:12px}
-.inj div{display:flex;justify-content:space-between;gap:8px;background:rgba(140,100,55,.09);border-radius:10px;padding:5px 10px;font-size:14px;font-weight:800}
+.inj div{display:flex;justify-content:space-between;gap:8px;background:rgba(232,205,170,.09);border-radius:10px;padding:5px 10px;font-size:14px;font-weight:800}
 .inj em{font-style:normal;font-size:12px;color:var(--mute);text-align:right}
 .inj .out{color:var(--bad)}.inj .dtd{color:var(--gold)}
 .sub{font:15px "Lilita One";color:var(--mute);margin:6px 0 4px}
@@ -293,22 +293,22 @@ dialog::backdrop{background:rgba(70,50,30,.45)}
 .tile.wide b{font-size:20px}
 .divs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
 .stand .tm{display:flex;align-items:center;gap:6px}
-.pname{all:unset;cursor:pointer;font-weight:900;color:var(--ink);text-decoration:underline dotted rgba(110,75,40,.4);text-underline-offset:3px}
+.pname{all:unset;cursor:pointer;font-weight:900;color:var(--ink);text-decoration:underline dotted rgba(232,212,186,.4);text-underline-offset:3px}
 .pname:hover,.pname:focus-visible{color:var(--gold);outline:none}
 .pcard{display:grid;grid-template-columns:240px minmax(0,1fr);gap:18px;align-items:start}
 @media(max-width:640px){.pcard{grid-template-columns:minmax(0,1fr)}}
-.pphoto{position:relative;background:linear-gradient(180deg,#fefbf4,#f0e4cf);border:4px solid var(--line);border-radius:22px;box-shadow:0 7px 0 var(--line),0 0 0 3px var(--gold);overflow:hidden;aspect-ratio:4/4.4;display:flex;align-items:flex-end;justify-content:center}
+.pphoto{position:relative;background:linear-gradient(180deg,#352d25,#2a241e);border:4px solid var(--line);border-radius:22px;box-shadow:0 7px 0 var(--line),0 0 0 3px var(--gold);overflow:hidden;aspect-ratio:4/4.4;display:flex;align-items:flex-end;justify-content:center}
 .pphoto img{width:120%;max-width:none;display:block}
-.pphoto span{position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(0deg,rgba(78,58,40,.85),transparent);font:22px "Lilita One";text-align:center;color:#fff}
+.pphoto span{position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(0deg,rgba(20,17,14,.9),transparent);font:22px "Lilita One";text-align:center;color:#f0e7d9}
 .stand .tm img{width:22px;height:22px;object-fit:contain}
 
 /* mapa de arremessos */
-.court{display:block;width:100%;height:auto;background:#f1e6d2;border:3px solid var(--line);border-radius:14px}
+.court{display:block;width:100%;height:auto;background:#25201b;border:3px solid var(--line);border-radius:14px}
 .shotsum{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:900;font-size:13px;color:var(--mute);margin-bottom:8px}
 .shotsum b{color:var(--ink)}
 .shotf{display:flex;gap:6px;margin-top:8px}
 .shotf button{min-height:36px;padding:4px 10px;font-size:13px}
-.shotf button[aria-pressed="true"]{background:var(--gold);color:#fff}
+.shotf button[aria-pressed="true"]{background:var(--gold);color:var(--on)}
 </style>
 </head>
 <body>
@@ -419,7 +419,7 @@ async function renderNext() {
     if (!soon.length) { $("next").hidden = true; return; }
     $("nx").innerHTML = soon.map(e => {
       const c = e.competitions[0], gs = c.competitors.find(x => x.team.abbreviation === TEAM), op = c.competitors.find(x => x !== gs);
-      const d = new Date(e.date), logo = op.team.logos?.[0]?.href;
+      const d = new Date(e.date), logo = op.team.logos?.[0]?.href?.replace("/nba/500/", "/nba/500-dark/");
       return `<div class="g">${logo ? `<img src="${esc(logo)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
         <div><div class="o">${gs.homeAway === "home" ? "vs" : "@"} ${esc(op.team.shortDisplayName || op.team.displayName)}</div>
         <div class="d">${esc(dayFmt(d))}${gs.homeAway === "home" ? " · em casa" : " · fora"}</div></div>
@@ -451,9 +451,9 @@ function renderMomentum(sum, gs, op, state) {
   if (wp.length > 1) {
     const pts = wp.map((v, i) => `${(i / (wp.length - 1) * 300).toFixed(1)},${(100 - v).toFixed(1)}`).join(" ");
     chart = `<svg class="wpc" viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Chance de vitória do Warriors ao longo do jogo">
-      <line x1="0" y1="50" x2="300" y2="50" stroke="rgba(110,75,40,.35)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
-      ${[1,2,3].map(q => `<line x1="${q*75}" y1="0" x2="${q*75}" y2="100" stroke="rgba(110,75,40,.08)" vector-effect="non-scaling-stroke"/>`).join("")}
-      <polyline points="${pts}" fill="none" stroke="#9c6b3c" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+      <line x1="0" y1="50" x2="300" y2="50" stroke="rgba(232,212,186,.35)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+      ${[1,2,3].map(q => `<line x1="${q*75}" y1="0" x2="${q*75}" y2="100" stroke="rgba(232,212,186,.08)" vector-effect="non-scaling-stroke"/>`).join("")}
+      <polyline points="${pts}" fill="none" stroke="#d6a468" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
   }
   $("momo").innerHTML = `
     ${now != null ? `<div class="wp"><span>${state === "post" ? "Chance de vitória no fim" : "Chance de vitória do Warriors"}</span><b>${Math.round(now)}%</b></div>${chart}
@@ -481,21 +481,21 @@ function renderShots(sum, gs, op, state) {
   const s3 = shots.filter(p => p.pointsAttempted === 3), s2 = shots.filter(p => p.pointsAttempted === 2);
   const pc = (m, a) => a ? Math.round(m / a * 100) + "%" : "–";
   const Y = y => y + 5.25; // desloca para a linha de fundo ficar no topo
-  const line = 'stroke="rgba(110,75,40,.55)" stroke-width=".3" fill="none"';
+  const line = 'stroke="rgba(232,212,186,.55)" stroke-width=".3" fill="none"';
   const court = `
-    <rect x="0" y="0" width="50" height="47" fill="#f1e6d2"/>
-    <rect x="17" y="0" width="16" height="19" fill="rgba(176,125,74,.10)" ${line}/>
+    <rect x="0" y="0" width="50" height="47" fill="#25201b"/>
+    <rect x="17" y="0" width="16" height="19" fill="rgba(214,164,104,.08)" ${line}/>
     <circle cx="25" cy="19" r="6" ${line}/>
     <path d="M3 0 V${Y(8.75)} A23.75 23.75 0 0 0 47 ${Y(8.75)} V0" ${line}/>
     <path d="M21 ${Y(0)} A4 4 0 0 0 29 ${Y(0)}" ${line}/>
-    <line x1="22" y1="${Y(-1.25)}" x2="28" y2="${Y(-1.25)}" stroke="#8a6a4a" stroke-width=".4"/>
-    <circle cx="25" cy="${Y(0)}" r=".75" stroke="#ff7a1a" stroke-width=".3" fill="none"/>
+    <line x1="22" y1="${Y(-1.25)}" x2="28" y2="${Y(-1.25)}" stroke="#b3a694" stroke-width=".4"/>
+    <circle cx="25" cy="${Y(0)}" r=".75" stroke="#d98a4e" stroke-width=".3" fill="none"/>
     <path d="M19 47 A6 6 0 0 1 31 47" ${line}/>`;
   const dots = show.map(p => {
     const x = p.coordinate.x, y = Y(p.coordinate.y), tip = esc(`${p.period?.number > 4 ? "OT" : p.period?.number + "Q"} ${p.clock?.displayValue || ""} · ${p.text}`);
     return p.scoringPlay
-      ? `<circle cx="${x}" cy="${y}" r=".9" fill="#9c6b3c" stroke="#8a6a4a" stroke-width=".25"><title>${tip}</title></circle>`
-      : `<g stroke="#b9503f" stroke-width=".35"><title>${tip}</title><line x1="${x - .7}" y1="${y - .7}" x2="${x + .7}" y2="${y + .7}"/><line x1="${x - .7}" y1="${y + .7}" x2="${x + .7}" y2="${y - .7}"/></g>`;
+      ? `<circle cx="${x}" cy="${y}" r=".9" fill="#d6a468" stroke="#1a1714" stroke-width=".25"><title>${tip}</title></circle>`
+      : `<g stroke="#e2937f" stroke-width=".35"><title>${tip}</title><line x1="${x - .7}" y1="${y - .7}" x2="${x + .7}" y2="${y + .7}"/><line x1="${x - .7}" y1="${y + .7}" x2="${x + .7}" y2="${y - .7}"/></g>`;
   }).join("");
   $("shottitle").textContent = "Mapa de arremessos · " + name;
   $("shots").innerHTML = `<div class="shotsum"><span>2 pts <b>${made(s2)}/${s2.length}</b> ${pc(made(s2), s2.length)}</span><span>3 pts <b>${made(s3)}/${s3.length}</b> ${pc(made(s3), s3.length)}</span></div>
@@ -593,7 +593,7 @@ const STAND = {
       return `<div><div class="sub">${/West/.test(c.name) ? "Conferência Oeste" : "Conferência Leste"}</div>
         <div class="tw" style="box-shadow:none;border-width:3px"><table class="stand"><thead><tr><th scope="col">Time</th><th>V</th><th>D</th><th>%</th><th>Atrás</th><th>Últ. 10</th><th>Seq.</th></tr></thead>
         <tbody>${rows.map(e => `<tr class="${e.team.id === gsId ? "me" : e.team.id === opId ? "them" : ""}">
-          <td><span class="tm">${esc(v(e, "playoffSeed"))}. ${e.team.logos?.[0]?.href ? `<img src="${esc(e.team.logos[0].href)}" alt="" loading="lazy" onerror="this.remove()">` : ""}${esc(e.team.shortDisplayName || e.team.displayName)}</span></td>
+          <td><span class="tm">${esc(v(e, "playoffSeed"))}. ${e.team.logos?.[0]?.href ? `<img src="${esc(e.team.logos[0].href.replace("/nba/500/", "/nba/500-dark/"))}" alt="" loading="lazy" onerror="this.remove()">` : ""}${esc(e.team.shortDisplayName || e.team.displayName)}</span></td>
           <td>${esc(v(e, "wins"))}</td><td>${esc(v(e, "losses"))}</td><td>${esc(v(e, "winPercent"))}</td>
           <td>${esc(v(e, "gamesBehind"))}</td><td>${esc(v(e, "lasttengames"))}</td><td>${esc(v(e, "streak").replace("W", "V").replace("L", "D"))}</td></tr>`).join("")}</tbody></table></div></div>`;
     };
@@ -986,13 +986,13 @@ async function update() {
   } finally { if (!PRINT && my === turn) schedule(); }
 }
 
-function isDark(hex) { const n = parseInt(String(hex || "555555").slice(0, 6), 16); return (0.299*(n >> 16) + 0.587*((n >> 8) & 255) + 0.114*(n & 255)) < 60; }
+function isDark(hex) { const n = parseInt(String(hex || "555555").slice(0, 6), 16); return (0.299*(n >> 16) + 0.587*((n >> 8) & 255) + 0.114*(n & 255)) < 70; }
 function teamColors() {
   const t = teams.op?.team || {};
   let c = t.color || "c8102e", alt = t.alternateColor || "ffffff";
   if (isDark(c)) [c, alt] = [alt, c];           // cor muito escura some no fundo: usa a alternativa
   const n = parseInt(c.slice(0, 6), 16), lum = 0.299*(n >> 16) + 0.587*((n >> 8) & 255) + 0.114*(n & 255);
-  return { c: "#" + c.replace(/[^0-9a-f]/gi, ""), ink: lum > 150 ? "#3a2a1c" : "#fff" };
+  return { c: "#" + c.replace(/[^0-9a-f]/gi, ""), ink: lum > 120 ? "#211810" : "#fff" };
 }
 function teamVars() { const k = teamColors(); return `style="--tc:${k.c};--tci:${k.ink}"`; }
 function paintSeg() {
@@ -1107,10 +1107,9 @@ async function buildSeason(progress) {
   } };
   await Promise.all([1, 2, 3, 4, 5, 6].map(worker));
   try { // posição na conferência
-    const t = await getJSON(API + "/teams/gs");
-    const tot = t.team?.record?.items?.find(i => i.type === "total");
-    DB.seed = tot?.stats?.find(s => s.name === "playoffSeed")?.value ?? null;
-    DB.conf = t.team?.standingSummary || "";
+    const st = await getJSON("https://site.api.espn.com/apis/v2/sports/basketball/nba/standings?level=3"); // /teams/gs nao libera acesso do navegador
+    const all = n => [...(n.standings?.entries || []), ...(n.children || []).flatMap(all)];
+    DB.seed = all(st).find(x => x.team.abbreviation === TEAM)?.stats?.find(s => s.name === "playoffSeed")?.value ?? null;
   } catch {}
   DB.games = out.sort((a, b) => new Date(a.date) - new Date(b.date));
   DB.byId = Object.fromEntries(DB.games.map(g => [g.id, g]));
@@ -1192,7 +1191,7 @@ async function loadPast() {
       const c = e.competitions[0], gs = c.competitors.find(x => x.team.abbreviation === TEAM), op = c.competitors.find(x => x !== gs);
       const m = new Date(e.date).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
       if (m !== month) { html += `${month ? "</div>" : ""}<h2>${esc(m[0].toUpperCase() + m.slice(1))}</h2><div class="games">`; month = m; }
-      const a = gs.score?.displayValue ?? "", b = op.score?.displayValue ?? "", win = Number(a) > Number(b), home = gs.homeAway === "home", logo = op.team.logos?.[0]?.href;
+      const a = gs.score?.displayValue ?? "", b = op.score?.displayValue ?? "", win = Number(a) > Number(b), home = gs.homeAway === "home", logo = op.team.logos?.[0]?.href?.replace("/nba/500/", "/nba/500-dark/");
       html += `<button type="button" class="gm" data-past="${esc(e.id)}"><div class="res ${win ? "w" : "l"}">${win ? "V" : "D"}</div>
         <div><div class="op">${logo ? `<img src="${esc(logo)}" alt="" loading="lazy" style="width:24px;height:24px;object-fit:contain;vertical-align:middle;margin-right:4px" onerror="this.remove()">` : ""}${home ? "vs" : "@"} ${esc(op.team.displayName)}</div>
         <div class="dt">${esc(dtl(e.date))} · ${home ? "em casa" : "fora"}${type === 3 ? " · Playoffs" : type === 5 ? " · Play-in" : ""}</div></div>
@@ -1344,7 +1343,7 @@ function render() {
     ${DB.upcoming.length ? `<h2>Próximos jogos <small>${DB.upcoming.length} até o fim da temporada · no seu horário</small></h2>
     <div class="games">${DB.upcoming.slice(0, upShow).map(e => {
       const c = e.competitions[0], gs = c.competitors.find(x => x.team.abbreviation === TEAM), op = c.competitors.find(x => x !== gs), d = new Date(e.date);
-      const logo = op.team.logos?.[0]?.href;
+      const logo = op.team.logos?.[0]?.href?.replace("/nba/500/", "/nba/500-dark/");
       return `<div class="gm">${logo ? `<img class="logo" src="${esc(logo)}" alt="" loading="lazy" onerror="this.remove()">` : `<div class="res">${gs.homeAway === "home" ? "vs" : "@"}</div>`}
         <div><div class="op">${gs.homeAway === "home" ? "vs" : "@"} ${esc(op.team.displayName)}</div><div class="dt">${esc(dtl(d))}${c.venue?.fullName ? " · " + esc(c.venue.fullName) : ""}</div></div>
         <div class="sc" style="color:var(--gold)">${e.timeValid === false ? "–" : esc(d.toLocaleTimeString("pt-BR", {hour:"2-digit", minute:"2-digit"}))}</div></div>`;
@@ -1485,6 +1484,7 @@ async function openPlayer(id) {
   $("dlg-b").querySelectorAll("tr[data-game]").forEach(tr => tr.addEventListener("click", () => openGame(tr.dataset.game)));
 }
 
+const dim = hex => { const n = parseInt(hex, 16); return 0.299*(n >> 16) + 0.587*((n >> 8) & 255) + 0.114*(n & 255) < 70 ? "var(--opp)" : "#" + esc(hex); };
 async function openGame(id) {
   openDlg("Carregando…", "");
   const g = DB.game(id);
@@ -1496,7 +1496,7 @@ async function openGame(id) {
   const duel = rows.filter(([, k]) => a[k] !== undefined).map(([lbl, k, suf]) => {
     const na = parseFloat(a[k]) || 0, nb = parseFloat(b[k]) || 0, tot = (na + nb) || 1;
     return `<div class="row"><div class="lb"><b style="color:var(--gold)">${esc(a[k])}${suf}</b><span>${lbl}</span><b>${esc(b[k])}${suf}</b></div>
-      <div class="vs"><div class="a" style="width:${na / tot * 100}%"></div><div class="b" style="flex:1;background:#${esc(g.opp_color)}"></div></div></div>`;
+      <div class="vs"><div class="a" style="width:${na / tot * 100}%"></div><div class="b" style="flex:1;background:${dim(g.opp_color)}"></div></div></div>`;
   }).join("");
   const ls = g.linescores || [];
   const pl = g.players.filter(p => !p.dnp), out = g.players.filter(p => p.dnp);
