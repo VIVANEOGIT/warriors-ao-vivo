@@ -363,7 +363,7 @@ dialog::backdrop{background:rgba(10,8,6,.7)}
     </div>
     <label for="sort" class="upd" style="margin:0">Ordenar</label>
     <select id="sort">
-      <option value="gs">Desempenho</option>
+      <option value="gs">Desempenho (PIE)</option>
       <option value="court">Em quadra primeiro</option>
       <option value="pts">Pontos</option>
       <option value="pm">Saldo (+/-)</option>
@@ -743,7 +743,9 @@ function seriesPt(s) {
 }
 
 // ---- estatísticas por quarto, montadas lance a lance (a ESPN só dá o total do jogo) ----
-const QK = ["sec", "pts", "reb", "ast", "stl", "blk", "to", "pf", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "pm"];
+const QK = ["sec", "pts", "reb", "ast", "stl", "blk", "to", "pf", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "pm", "oreb", "dreb"];
+// PIE (índice da NBA): a parte do jogador em tudo o que os dois times produziram
+window.pieNum = p => p.pts + p.fgm + p.ftm - p.fga - p.fta + p.dreb + .5 * p.oreb + p.ast + p.stl + .5 * p.blk - p.pf - p.to;
 window.quarterStats = sum => {
   const teamOf = {}, on = new Set(), out = {}, plays = sum.plays || [];
   for (const t of sum.boxscore?.players || []) for (const a of t.statistics?.[0]?.athletes || []) {
@@ -779,7 +781,7 @@ window.quarterStats = sum => {
       }
       if (p.scoringPlay) { both(who, "pts", v);
         for (const id of (ft && atFoul) || on) add(id, "pm", teamOf[id] === tid ? v : -v); }
-    } else if (/rebound/i.test(type)) { if (pt[0]) both(pt[0], "reb"); }
+    } else if (/rebound/i.test(type)) { if (pt[0]) { both(pt[0], "reb"); both(pt[0], /offensive/i.test(type) ? "oreb" : "dreb"); } }
     else if (/turnover|traveling/i.test(type)) {
       both(pt.find(id => teamOf[id] === tid), "to");
       if (/steals\)/i.test(text)) { const { id, r } = rival(pt.find(id => teamOf[id] && teamOf[id] !== tid)); add(id, "stl"); if (q.t[r]) q.t[r].stl++; }
@@ -800,7 +802,7 @@ function quarterList(list) { // mesmos jogadores, só com os números do quarto 
     const s = q[p.id];
     if (!s || !(s.sec || s.pts || s.fga || s.fta || s.reb || s.ast || s.stl || s.blk || s.to || s.pf)) return { ...p, dnp: true, reason: "não entrou" };
     const r = { ...p, ...s, min: Math.round(s.sec / 60) };
-    r.gs = r.pts + .4*r.fgm - .7*r.fga - .4*(r.fta-r.ftm) + .4*r.reb + r.stl + .7*r.ast + .7*r.blk - .4*r.pf - r.to;
+    r.gs = window.pieNum(r);
     return r;
   });
 }
@@ -959,7 +961,7 @@ function parsePlayers(box, abbr = TEAM) {
       pm: Number(String(g(st, "plusMinus")).replace("+", "")) || 0,
       fgm, fga, tpm, tpa, ftm, fta
     };
-    p.gs = p.pts + .4*fgm - .7*fga - .4*(fta-ftm) + .7*p.oreb + .3*p.dreb + p.stl + .7*p.ast + .7*p.blk - .4*p.pf - p.to;
+    p.gs = window.pieNum(p);
     return p;
   });
 }
@@ -1004,12 +1006,17 @@ function tickCountdown(when) {
   f(); cdTimer = setInterval(f, 1000);
 }
 
+function pieTxt(p) {
+  const all = qsel ? Object.values(qdata[qsel]?.p || {}) : [...lists.gs, ...lists.op].filter(x => !x.dnp);
+  const tot = all.reduce((s, x) => s + window.pieNum(x), 0);
+  return tot > 0 ? (p.gs / tot * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%" : "–"; // no comecinho ainda não há total
+}
 function card(p, mvp, opp, rank) {
   const fgp = p.fga ? Math.round(p.fgm / p.fga * 100) + "%" : "–";
   const w = Math.min(Math.abs(p.pm), 20) / 20 * 50;
   const initials = p.name.split(" ").map(w => w[0]).slice(0, 2).join("");
   return `<div class="card ${p.on ? "on" : "bench"} ${opp ? "opp" : ""}" data-id="${esc(p.id)}" ${opp ? teamVars() : ""}>
-    ${rank ? `<div class="rank r${rank}">${rank}º</div>` : ""}
+    <div class="rank r${rank || 0}" title="PIE: participação do jogador em tudo o que aconteceu no jogo">${rank ? rank + "º · " : ""}PIE ${pieTxt(p)}</div>
     ${mvp ? `<div class="crown">★ MVP</div>` : ""}
     <div class="top">
       <div class="av"><span ${p.img ? "hidden" : ""}>${esc(initials)}</span>${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy" onerror="this.previousElementSibling.hidden=false;this.remove()">` : ""}</div>
@@ -1069,12 +1076,12 @@ function renderPlayers(players, state) {
   let html;
   if (mode === "court") {
     const on = sorted.filter(p => p.on), bench = sorted.filter(p => !p.on);
-    html = (on.length ? `<h2>${who}Em quadra <small>${on.length} jogadores</small></h2><div class="grid">${on.map(p => mk(p, p.id === mvpId)).join("")}</div>` : "")
-         + (bench.length ? `<h2>${who}${state === "post" ? "Elenco" : "Banco"} <small>${bench.length} jogadores</small></h2><div class="grid">${bench.map(p => mk(p, p.id === mvpId)).join("")}</div>` : "");
+    html = (on.length ? `<h2>${who}Em quadra <small>${on.length} jogadores</small></h2><div class="grid" style="row-gap:26px;padding-top:8px">${on.map(p => mk(p, p.id === mvpId)).join("")}</div>` : "")
+         + (bench.length ? `<h2>${who}${state === "post" ? "Elenco" : "Banco"} <small>${bench.length} jogadores</small></h2><div class="grid" style="row-gap:26px;padding-top:8px">${bench.map(p => mk(p, p.id === mvpId)).join("")}</div>` : "");
   } else {
     const perf = mode === "gs";
-    html = `<h2>${who}${perf ? "Desempenho" : "Jogadores"} <small>${perf ? (qsel ? "do melhor ao pior no quarto" : "do melhor ao pior na partida") : sorted.length}</small></h2><div class="grid"${perf ? ' style="row-gap:26px;padding-top:8px"' : ""}>${sorted.map((p, i) => card(p, p.id === mvpId, opp, perf ? i + 1 : 0)).join("")}</div>`;
-    if (perf) html += `<div class="upd" style="font-size:12px;margin-top:12px;color:var(--mute);font-weight:800">O desempenho junta tudo: pontos, rebotes, assistências, roubos e tocos somam; arremessos errados, turnovers e faltas descontam.</div>`;
+    html = `<h2>${who}${perf ? "Desempenho" : "Jogadores"} <small>${perf ? (qsel ? "do melhor ao pior no quarto" : "do melhor ao pior na partida") : sorted.length}</small></h2><div class="grid"${' style="row-gap:26px;padding-top:8px"'}>${sorted.map((p, i) => card(p, p.id === mvpId, opp, perf ? i + 1 : 0)).join("")}</div>`;
+    if (perf) html += `<div class="upd" style="font-size:12px;margin-top:12px;color:var(--mute);font-weight:800">PIE é um índice da NBA: mostra quanto do que os dois times produziram veio daquele jogador. Pontos, rebotes, assistências, roubos e tocos somam; arremessos errados, turnovers e faltas descontam. Somando todos os jogadores dos dois times dá 100%, então a média fica perto de 5% e passar de 10% já é um jogão. No começo oscila bastante.</div>`;
   }
   if (out.length) html += `<h2>${qsel ? "Não entraram neste quarto" : "Não jogaram"} <small>${out.length}</small></h2><div class="dnp">${out.map(p => `<span>${esc(p.short)} · ${esc(reasonPt(p.reason))}</span>`).join("")}</div>`;
   $("main").innerHTML = html;
@@ -1370,7 +1377,7 @@ function aggregate(games) {
 // ---- separação por quarto (opcional; 0 = tudo, 5 = prorrogações somadas) ----
 let sq = 0;
 const sqName = n => n === 5 ? "Prorrogação" : n + "º quarto", sqShort = n => n === 5 ? "OT" : n + "Q";
-const toObj = a => Object.fromEntries(window.QK.map((k, i) => [k === "to" ? "tov" : k, a[i]]));
+const toObj = a => Object.fromEntries(window.QK.map((k, i) => [k === "to" ? "tov" : k, a[i] ?? 0]));
 const addTo = (a, b) => { for (const k in b) a[k] = (a[k] || 0) + b[k]; return a; };
 const periods = (g, n) => Object.entries(g.q || {}).filter(([k]) => n === 5 ? k > 4 : Number(k) === n).map(([, q]) => q);
 function gameQ(g, n) { // números de um jogo só naquele quarto
