@@ -140,6 +140,10 @@ h2 small{font:800 14px Nunito;color:var(--mute)}
 .seg button+button{border-left:3px solid var(--line)}
 .seg button[aria-pressed="true"]{background:var(--gold);color:var(--on)}
 .seg button.opp[aria-pressed="true"]{background:var(--tc,#b8604f);color:var(--tci,#fff)}
+.qbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:12px 0 4px;font-weight:800;font-size:14px;color:var(--mute)}
+.qbar .seg{overflow-x:auto}
+.qbar .seg button{flex:none;padding:8px 13px}
+@media(max-width:640px){.qbar>span{display:none}.qbar .seg button{padding:8px 9px;font-size:14px}}
 .card.opp{background:linear-gradient(180deg,#2b2622,#23201c)}
 .card.opp.on{background:linear-gradient(180deg,#362f29,#2a2520);box-shadow:0 7px 0 var(--line),0 0 0 3px var(--tc),0 0 28px color-mix(in srgb,var(--tc) 55%,transparent)}
 .card.opp.on .av{border-color:var(--tc)}
@@ -147,7 +151,7 @@ h2 small{font:800 14px Nunito;color:var(--mute)}
 .card.opp .pts .big{color:var(--ink)}
 .card.opp .tag.oc{background:var(--tc);color:var(--tci)}
 .printhead{display:none}
-body.print .tabs,body.print .bar,body.print .next,body.print #feedbox,body.print .err{display:none!important}
+body.print .tabs,body.print .bar,body.print .qbar,body.print .next,body.print #feedbox,body.print .err{display:none!important}
 body.print .printhead{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:14px;flex-wrap:wrap}
 body.print .printhead h1{margin:0;font-size:34px}
 body.print .printhead span{font-weight:900;color:var(--mute)}
@@ -360,6 +364,8 @@ dialog::backdrop{background:rgba(10,8,6,.7)}
     <button id="now" type="button">Atualizar agora</button>
   </div>
 
+  <div class="qbar" id="qbar" hidden><span>Ver</span><div class="seg" id="qseg" role="group" aria-label="Jogo todo ou um quarto"></div></div>
+
   <div class="layout">
     <main id="main"></main>
     <aside class="side">
@@ -472,7 +478,7 @@ let shotFilter = "all";
 function renderShots(sum, gs, op, state) {
   const box = $("shotbox");
   const team = view === "op" ? op : gs;
-  const shots = (sum?.plays || []).filter(p => p.shootingPlay && p.pointsAttempted >= 2 && p.team?.id === team?.team?.id
+  const shots = (sum?.plays || []).filter(p => p.shootingPlay && p.pointsAttempted >= 2 && (!qsel || p.period?.number === qsel) && p.team?.id === team?.team?.id
     && p.coordinate && p.coordinate.x >= 0 && p.coordinate.x <= 50 && p.coordinate.y >= -6 && p.coordinate.y <= 47);
   if (state === "pre" || !shots.length) { box.hidden = true; return; }
   const name = view === "op" ? (op.team.shortDisplayName || op.team.name || op.team.abbreviation) : "Warriors";
@@ -497,7 +503,7 @@ function renderShots(sum, gs, op, state) {
       ? `<circle cx="${x}" cy="${y}" r=".9" fill="#d6a468" stroke="#1a1714" stroke-width=".25"><title>${tip}</title></circle>`
       : `<g stroke="#e2937f" stroke-width=".35"><title>${tip}</title><line x1="${x - .7}" y1="${y - .7}" x2="${x + .7}" y2="${y + .7}"/><line x1="${x - .7}" y1="${y + .7}" x2="${x + .7}" y2="${y - .7}"/></g>`;
   }).join("");
-  $("shottitle").textContent = "Mapa de arremessos · " + name;
+  $("shottitle").textContent = "Mapa de arremessos · " + name + (qsel ? " · " + qName(qsel) : "");
   $("shots").innerHTML = `<div class="shotsum"><span>2 pts <b>${made(s2)}/${s2.length}</b> ${pc(made(s2), s2.length)}</span><span>3 pts <b>${made(s3)}/${s3.length}</b> ${pc(made(s3), s3.length)}</span></div>
     <svg class="court" viewBox="0 0 50 47" role="img" aria-label="Arremessos de ${esc(name)}: pontos dourados são acertos, X vermelhos são erros">${court}${dots}</svg>
     <div class="chart-legend"><span style="--c:var(--gold)">Acertou</span><span style="--c:var(--bad)">Errou (X)</span><span>Toque num ponto para ver o lance</span></div>
@@ -603,7 +609,7 @@ const STAND = {
 
 // ---- destaques e campanha dos últimos 10 jogos de cada time ----
 const L10 = { html: {}, busy: {} };
-const BOXK = ["min", "pts", "reb", "ast", "stl", "blk", "to", "pm", "fgm", "fga", "tpm", "tpa", "ftm", "fta"];
+const BOXK = ["min", "pts", "reb", "ast", "stl", "blk", "to", "pm", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "pf"];
 async function teamLast10(team) {
   const sch = await getJSON(`${API}/teams/${team.id}/schedule`);
   const done = (sch.events || []).filter(e => e.competitions?.[0]?.status?.type?.completed)
@@ -626,7 +632,7 @@ async function teamLast10(team) {
   return { w, l, n, diff, all: Object.values(by).filter(p => p.gp >= minGp) };
 }
 async function boxLite(id) {
-  const key = "gsw-b2-" + id;
+  const key = "gsw-b3-" + id;
   try { const c = JSON.parse(localStorage.getItem(key)); if (c) return c; } catch {}
   const sum = await getJSON(`${API}/summary?event=${id}`);
   const comp = sum.header.competitions[0];
@@ -639,7 +645,7 @@ async function boxLite(id) {
       const [fgm, fga] = pr("fieldGoalsMade-fieldGoalsAttempted"), [tpm, tpa] = pr("threePointFieldGoalsMade-threePointFieldGoalsAttempted"), [ftm, fta] = pr("freeThrowsMade-freeThrowsAttempted");
       return [a.athlete.id, a.athlete.shortName, a.athlete.headshot?.href || "", (a.didNotPlay || !st.length) ? 1 : 0,
         n("minutes"), n("points"), n("rebounds"), n("assists"), n("steals"), n("blocks"), n("turnovers"), n("plusMinus"),
-        fgm || 0, fga || 0, tpm || 0, tpa || 0, ftm || 0, fta || 0]; });
+        fgm || 0, fga || 0, tpm || 0, tpa || 0, ftm || 0, fta || 0, n("fouls")]; });
   }
   if (comp.status?.type?.completed) try { localStorage.setItem(key, JSON.stringify(g)); } catch {}
   return g;
@@ -647,7 +653,7 @@ async function boxLite(id) {
 const L10COLS = [ // [chave, título, valor para ordenar, texto da célula]
   ["gp", "J", p => p.gp, p => p.gp],
   ["min", "MIN", p => p.min / p.gp], ["pts", "PTS", p => p.pts / p.gp], ["reb", "REB", p => p.reb / p.gp], ["ast", "AST", p => p.ast / p.gp],
-  ["stl", "ROU", p => p.stl / p.gp], ["blk", "TOC", p => p.blk / p.gp], ["to", "TO", p => p.to / p.gp],
+  ["stl", "ROU", p => p.stl / p.gp], ["blk", "TOC", p => p.blk / p.gp], ["to", "TO", p => p.to / p.gp], ["pf", "FAL", p => p.pf / p.gp],
   ["fgp", "FG%", p => p.fga ? p.fgm / p.fga : -1, p => p.fga ? Math.round(p.fgm / p.fga * 100) + "%" : "–"],
   ["tpm", "3P", p => p.tpm / p.gp], ["tpp", "3P%", p => p.tpa ? p.tpm / p.tpa : -1, p => p.tpa ? Math.round(p.tpm / p.tpa * 100) + "%" : "–"],
   ["ftp", "LL%", p => p.fta ? p.ftm / p.fta : -1, p => p.fta ? Math.round(p.ftm / p.fta * 100) + "%" : "–"],
@@ -666,7 +672,7 @@ function l10Html(evId) {
   return `<div class="tw" style="box-shadow:none;border-width:3px"><table class="stand"><thead><tr><th scope="col">Jogador</th>${L10COLS.map(c =>
       `<th data-l10="${c[0]}" class="${c[0] === L10.sort ? "sorted" : ""}" aria-sort="${c[0] === L10.sort ? (L10.dir < 0 ? "descending" : "ascending") : "none"}" style="cursor:pointer">${c[1]}${c[0] === L10.sort ? (L10.dir < 0 ? " ▼" : " ▲") : ""}</th>`).join("")}</tr></thead>
     <tbody>${rows.map((p, i) => `<tr><td><button type="button" class="pname" data-pid="${esc(p.id)}">${i + 1}. ${esc(p.short)}</button></td>${L10COLS.map(c => cell(c, p)).join("")}</tr>`).join("")}</tbody></table></div>
-    <div class="upd" style="font-size:12px;margin-top:6px">Warriors ${a.w}-${a.l} nesses jogos. Clique no título de uma coluna para ver o top 10 daquela estatística (clique de novo para inverter). J = jogos · ROU = roubos · TOC = tocos · TO = turnovers · 3P = bolas de 3 certas por jogo · LL = lances livres · Aprov. geral = aproveitamento real (TS%), junta arremessos de 2, de 3 e lances livres · +/- = saldo do time com o jogador em quadra.</div>`;
+    <div class="upd" style="font-size:12px;margin-top:6px">Warriors ${a.w}-${a.l} nesses jogos. Clique no título de uma coluna para ver o top 10 daquela estatística (clique de novo para inverter). J = jogos · ROU = roubos · TOC = tocos · TO = turnovers · FAL = faltas · 3P = bolas de 3 certas por jogo · LL = lances livres · Aprov. geral = aproveitamento real (TS%), junta arremessos de 2, de 3 e lances livres · +/- = saldo do time com o jogador em quadra.</div>`;
 }
 document.addEventListener("click", e => {
   const pb = e.target.closest?.("#l10 [data-pid]"); if (pb) return playerCard(pb.dataset.pid);
@@ -691,7 +697,7 @@ function playerCard(pid) {
         <div class="tiles">
           ${tile("Pontos", f(p.pts / p.gp), "pts")}${tile("Rebotes", f(p.reb / p.gp), "reb")}${tile("Assistências", f(p.ast / p.gp), "ast")}
           ${tile("Minutos", f(p.min / p.gp), "min")}${tile("Roubos", f(p.stl / p.gp), "stl")}${tile("Tocos", f(p.blk / p.gp), "blk")}
-          ${tile("Turnovers", f(p.to / p.gp))}${tile("FG%", pc(p.fgm, p.fga))}${tile("Bolas de 3", f(p.tpm / p.gp), "tpm")}
+          ${tile("Turnovers", f(p.to / p.gp))}${tile("Faltas", f(p.pf / p.gp))}${tile("FG%", pc(p.fgm, p.fga))}${tile("Bolas de 3", f(p.tpm / p.gp), "tpm")}
           ${tile("3P%", pc(p.tpm, p.tpa))}${tile("Lances livres", pc(p.ftm, p.fta))}${tile("Aproveitamento geral", (p.fga + p.fta) ? Math.round(p.pts / (2 * (p.fga + 0.44 * p.fta)) * 100) + "%" : "–", "ts")}${tile("Jogos", `${p.gp} de ${a.w + a.l}`)}
           ${tile("Saldo total (+/-)", (p.pm > 0 ? "+" : "") + p.pm, "pmt", p.pm > 0 ? "pos-c" : p.pm < 0 ? "neg-c" : "")}
           ${tile("Saldo por jogo", (p.pm > 0 ? "+" : "") + f(p.pm / p.gp), "", p.pm > 0 ? "pos-c" : p.pm < 0 ? "neg-c" : "")}
@@ -721,6 +727,83 @@ function seriesPt(s) {
   if (/first meeting|not started|0-0/i.test(s.summary || "")) return "Primeiro encontro na temporada";
   return s.summary;
 }
+
+// ---- estatísticas por quarto, montadas lance a lance (a ESPN só dá o total do jogo) ----
+const QK = ["sec", "pts", "reb", "ast", "stl", "blk", "to", "pf", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "pm"];
+window.quarterStats = sum => {
+  const teamOf = {}, on = new Set(), out = {}, plays = sum.plays || [];
+  for (const t of sum.boxscore?.players || []) for (const a of t.statistics?.[0]?.athletes || []) {
+    teamOf[a.athlete.id] = t.team.id; if (a.starter) on.add(a.athlete.id);
+  }
+  const ids = Object.keys(sum.boxscore?.players || {}).map(i => sum.boxscore.players[i].team.id);
+  const zero = () => Object.fromEntries(QK.map(k => [k, 0]));
+  const Q = n => out[n] ||= { p: {}, t: Object.fromEntries(ids.map(i => [i, zero()])) };
+  const secs = p => { const [m, s] = String(p.clock?.displayValue ?? "").split(":"); return s === undefined ? Number(m) || 0 : m * 60 + Number(s); };
+  let per = 0, last = 0, atFoul = null;
+  const run = to => { const d = last - to; if (d > 0) { for (const id of on) (Q(per).p[id] ||= zero()).sec += d; last = to; } };
+  for (const p of plays) {
+    const n = p.period?.number; if (!n) continue;
+    if (n !== per) { if (per) run(0); per = n; last = n > 4 ? 300 : 720; }
+    run(secs(p));
+    const q = Q(n), tid = p.team?.id, pt = (p.participants || []).map(x => x.athlete?.id).filter(Boolean);
+    const type = p.type?.text || "", text = p.text || "";
+    const add = (id, k, v = 1) => { if (id && teamOf[id]) (q.p[id] ||= zero())[k] += v; };
+    const both = (id, k, v = 1) => { add(id, k, v); if (q.t[tid]) q.t[tid][k] += v; };
+    const rival = id => { const r = ids.find(i => i !== tid); return { id, r }; };
+    if (/^Substitution/i.test(type)) { if (pt[0]) { on.add(pt[0]); add(pt[0], "sec", 0); } if (pt[1]) on.delete(pt[1]); continue; }
+    const ft = p.pointsAttempted === 1 || /free throw/i.test(type);
+    if (/foul|technical|charge/i.test(type) && !ft) atFoul = [...on]; // lance livre: o saldo vale para quem estava em quadra na falta
+    if (p.shootingPlay) {
+      const who = pt.find(id => teamOf[id] === tid), v = Number(p.scoreValue) || 0;
+      if (ft) { both(who, "fta"); if (p.scoringPlay) both(who, "ftm"); }
+      else if (/heave/i.test(type) && !p.scoringPlay) { if (q.t[tid]) { q.t[tid].fga++; if (p.pointsAttempted === 3) q.t[tid].tpa++; } } // desesperado errado conta so para o time
+      else {
+        both(who, "fga"); if (p.scoringPlay) both(who, "fgm");
+        if (p.pointsAttempted === 3) { both(who, "tpa"); if (p.scoringPlay) both(who, "tpm"); }
+        if (p.scoringPlay && /assists\)/i.test(text)) both(pt.find(id => id !== who && teamOf[id] === tid), "ast");
+        if (!p.scoringPlay && /\bblocks\b/i.test(text)) { const { id, r } = rival(pt.find(id => teamOf[id] && teamOf[id] !== tid)); add(id, "blk"); if (q.t[r]) q.t[r].blk++; }
+      }
+      if (p.scoringPlay) { both(who, "pts", v);
+        for (const id of (ft && atFoul) || on) add(id, "pm", teamOf[id] === tid ? v : -v); }
+    } else if (/rebound/i.test(type)) { if (pt[0]) both(pt[0], "reb"); }
+    else if (/turnover|traveling/i.test(type)) {
+      both(pt.find(id => teamOf[id] === tid), "to");
+      if (/steals\)/i.test(text)) { const { id, r } = rival(pt.find(id => teamOf[id] && teamOf[id] !== tid)); add(id, "stl"); if (q.t[r]) q.t[r].stl++; }
+    } else if (/foul|offensive charge/i.test(type) && !/technical/i.test(type)) { both(pt[0], "pf"); if (/double/i.test(type) && pt[1]) { add(pt[1], "pf"); const r = teamOf[pt[1]]; if (q.t[r]) q.t[r].pf++; } }
+  }
+  if (per && sum.header?.competitions?.[0]?.status?.type?.completed) run(0);
+  return out;
+};
+window.QK = QK;
+const qName = n => n > 4 ? (n > 5 ? (n - 4) + "ª prorrogação" : "Prorrogação") : n + "º quarto";
+let qsel = 0, qdata = {}; // 0 = jogo todo (sempre o padrão)
+function quarterList(list) { // mesmos jogadores, só com os números do quarto escolhido
+  const q = qdata[qsel]?.p || {};
+  return list.map(p => {
+    if (p.dnp) return p;
+    const s = q[p.id];
+    if (!s || !(s.sec || s.pts || s.fga || s.fta || s.reb || s.ast || s.stl || s.blk || s.to || s.pf)) return { ...p, dnp: true, reason: "não entrou" };
+    const r = { ...p, ...s, min: Math.round(s.sec / 60) };
+    r.gs = r.pts + .4*r.fgm - .7*r.fga - .4*(r.fta-r.ftm) + .4*r.reb + r.stl + .7*r.ast + .7*r.blk - .4*r.pf - r.to;
+    return r;
+  });
+}
+const shown = () => qsel ? quarterList(lists[view] || []) : lists[view] || [];
+function paintQ() {
+  const ns = Object.keys(qdata).map(Number).sort((a, b) => a - b);
+  if (qsel && !qdata[qsel]) qsel = 0;
+  $("qbar").hidden = !ns.length;
+  const html = [0, ...ns].map(n => `<button type="button" data-q="${n}" aria-pressed="${n === qsel}" aria-label="${n ? qName(n) : "Jogo todo"}">${n ? (n > 4 ? "OT" + (n - 4) : n + "Q") : "Jogo todo"}</button>`).join("");
+  if ($("qseg").innerHTML !== html) $("qseg").innerHTML = html;
+}
+$("qseg").addEventListener("click", e => {
+  const b = e.target.closest("[data-q]"); if (!b || !lastSum) return;
+  qsel = Number(b.dataset.q);
+  $("qseg").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", Number(x.dataset.q) === qsel));
+  renderMain(); renderShots(lastSum, teams.gs, teams.op, gameState);
+  renderDuel(lastSum.boxscore, teams.op.team.abbreviation);
+  renderFeed(lastSum.plays, (view === "op" ? teams.op : teams.gs).id);
+});
 
 async function findGame() {
   const today = await getJSON(API + "/scoreboard");
@@ -825,6 +908,9 @@ function card(p, mvp, opp) {
       <div><b>${p.fgm}/${p.fga}</b><i>FG</i> <em>${fgp}</em></div>
       <div><b>${p.tpa}</b><i>3PA</i> <em>${p.tpm} certos</em></div>
       <div><b class="${p.to >= 4 ? "neg-c" : ""}">${p.to}</b><i>TO</i></div>
+      <div><b class="${!qsel && p.pf >= 5 ? "neg-c" : ""}">${p.pf}</b><i>FALTAS</i></div>
+      <div><b>${p.stl}</b><i>ROUBOS</i></div>
+      <div><b>${p.blk}</b><i>TOCOS</i></div>
     </div>
     <div class="pm">
       <div class="lbl"><span>SALDO EM QUADRA</span><b class="${p.pm > 0 ? "pos-c" : p.pm < 0 ? "neg-c" : ""}">${p.pm > 0 ? "+" : ""}${p.pm}</b></div>
@@ -859,7 +945,7 @@ function renderPlayers(players, state) {
   const sorted = [...played].sort(by[mode]);
   const opp = view === "op";
   const mk = (p, m) => card(p, m, opp);
-  const who = opp ? esc(teams.op?.team?.displayName || "Adversário") + " · " : "";
+  const who = (qsel ? qName(qsel) + " · " : "") + (opp ? esc(teams.op?.team?.displayName || "Adversário") + " · " : "");
   let html;
   if (mode === "court") {
     const on = sorted.filter(p => p.on), bench = sorted.filter(p => !p.on);
@@ -868,7 +954,7 @@ function renderPlayers(players, state) {
   } else {
     html = `<h2>${who}Jogadores <small>${sorted.length}</small></h2><div class="grid">${sorted.map(p => mk(p, p.id === mvpId)).join("")}</div>`;
   }
-  if (out.length) html += `<h2>Não jogaram <small>${out.length}</small></h2><div class="dnp">${out.map(p => `<span>${esc(p.short)} · ${esc(reasonPt(p.reason))}</span>`).join("")}</div>`;
+  if (out.length) html += `<h2>${qsel ? "Não entraram neste quarto" : "Não jogaram"} <small>${out.length}</small></h2><div class="dnp">${out.map(p => `<span>${esc(p.short)} · ${esc(reasonPt(p.reason))}</span>`).join("")}</div>`;
   $("main").innerHTML = html;
 }
 
@@ -893,13 +979,23 @@ function celebrate(players) {
   }
 }
 
+function renderDuelQ() {
+  const q = qdata[qsel], a = q?.t[teams.gs.team.id], b = q?.t[teams.op.team.id]; if (!a || !b) return;
+  const pc = (m, n) => n ? Math.round(m / n * 100) : 0;
+  const rows = [["Pontos", a.pts, b.pts], ["Arremessos (FG%)", pc(a.fgm, a.fga), pc(b.fgm, b.fga), "%"], ["Bolas de 3 (%)", pc(a.tpm, a.tpa), pc(b.tpm, b.tpa), "%"],
+    ["Bolas de 3 tentadas", a.tpa, b.tpa, "", a.tpm + "-" + a.tpa, b.tpm + "-" + b.tpa], ["Rebotes", a.reb, b.reb], ["Assistências", a.ast, b.ast],
+    ["Roubos", a.stl, b.stl], ["Tocos", a.blk, b.blk], ["Turnovers", a.to, b.to], ["Faltas", a.pf, b.pf]];
+  $("duel").innerHTML = `<div class="upd">${qName(qsel)}</div>` + rows.map(([lbl, x, y, suf = "", tx = x, ty = y]) => `<div class="row"><div class="lb"><b style="color:var(--gold)">${tx}${suf}</b><span>${lbl}</span><b>${ty}${suf}</b></div>
+      <div class="vs"><div class="a" style="width:${x + y ? x / (x + y) * 100 : 50}%"></div><div class="b" style="flex:1"></div></div></div>`).join("");
+}
 function renderDuel(box, opAbbr) {
+  if (qsel) return renderDuelQ();
   const tm = abbr => box?.teams?.find(t => t.team?.abbreviation === abbr);
   const a = tm(TEAM), b = tm(opAbbr);
   if (!a || !b) return;
   const val = (t, n) => t.statistics.find(s => s.name === n)?.displayValue ?? "0";
   const rows = [["Arremessos (FG%)", "fieldGoalPct", "%"], ["Bolas de 3 (%)", "threePointFieldGoalPct", "%"], ["Bolas de 3 tentadas", "threePointFieldGoalsMade-threePointFieldGoalsAttempted", ""],
-                ["Rebotes", "totalRebounds", ""], ["Assistências", "assists", ""], ["Turnovers", "totalTurnovers", ""], ["Pontos no garrafão", "pointsInPaint", ""], ["Contra-ataque", "fastBreakPoints", ""]];
+                ["Rebotes", "totalRebounds", ""], ["Assistências", "assists", ""], ["Turnovers", "totalTurnovers", ""], ["Faltas", "fouls", ""], ["Pontos no garrafão", "pointsInPaint", ""], ["Contra-ataque", "fastBreakPoints", ""]];
   $("duel").innerHTML = rows.map(([lbl, key, suf]) => {
     let va = val(a, key), vb = val(b, key), na = parseFloat(va), nb = parseFloat(vb);
     if (key.includes("-")) { na = Number(va.split("-")[1]); nb = Number(vb.split("-")[1]); }
@@ -911,7 +1007,7 @@ function renderDuel(box, opAbbr) {
 }
 
 function renderFeed(plays, gsId) {
-  const mine = (plays || []).filter(p => p.team?.id === gsId).slice(-14).reverse();
+  const mine = (plays || []).filter(p => p.team?.id === gsId && (!qsel || p.period?.number === qsel)).slice(qsel ? -80 : -14).reverse();
   if (!mine.length) { $("feed").innerHTML = `<div class="upd">Nenhum lance ainda.</div>`; return; }
   $("feed").innerHTML = mine.map(p => `<div class="ev ${p.scoringPlay ? "sc" : ""}">
     <span class="tm">${esc(p.period?.number > 4 ? "OT" : p.period?.number + "Q")} ${esc(p.clock?.displayValue)}</span>
@@ -928,7 +1024,7 @@ function schedule() {
 let pastId = null, turn = 0; // turn: descarta respostas de uma tela que já foi trocada
 window.setGame = id => {
   if (id === pastId) return;
-  pastId = id; eventId = id; turn++;
+  pastId = id; eventId = id; turn++; qsel = 0; qdata = {}; paintQ();
   prev = {}; firstLoad = true; gameState = "pre"; lastSum = null; lists = { gs: [], op: [] };
   clearInterval(cdTimer);
   $("hud").innerHTML = `<div class="msg" style="grid-column:1/-1"><span class="big">Carregando o jogo…</span></div>`;
@@ -945,7 +1041,7 @@ async function update() {
       const ev = await findGame();
       if (my !== turn) return;
       if (!ev) { $("hud").innerHTML = `<div class="msg" style="grid-column:1/-1"><span class="big">Sem jogo do Warriors nos próximos dias</span>Vou continuar verificando.</div>`; gameState = "pre"; return; }
-      if (ev.id !== eventId) { eventId = ev.id; prev = {}; firstLoad = true; }
+      if (ev.id !== eventId) { eventId = ev.id; prev = {}; firstLoad = true; qsel = 0; }
     }
     const sum = await getJSON(`${API}/summary?event=${eventId}`);
     if (my !== turn) return;
@@ -955,12 +1051,13 @@ async function update() {
     teams = { gs, op }; lastSum = sum;
     lists = { gs: parsePlayers(sum.boxscore, TEAM), op: parsePlayers(sum.boxscore, op.team.abbreviation) };
     if (state === "post") for (const p of [...lists.gs, ...lists.op]) p.on = false; // jogo acabou: ninguém mais "em quadra"
+    qdata = state === "pre" ? {} : window.quarterStats(sum); paintQ();
     paintSeg();
     document.title = state === "pre" ? "Warriors ao vivo · próximo jogo"
       : `${state === "post" ? "Final · " : ""}GSW ${gs.score} x ${op.score} ${op.team.abbreviation}${state === "in" ? " · " + (comp.status.period > 4 ? "OT" : comp.status.period + "ºQ") : ""}`;
     if (view === "prints") { if (!$("opps")) showPrints(); }
     else if (state === "pre" && !lists[view].length) renderPreview(sum, gs, op);
-    else renderPlayers(lists[view], state);
+    else renderPlayers(shown(), state);
     renderMomentum(sum, gs, op, state);
     renderShots(sum, gs, op, state);
     renderNext();
@@ -1014,7 +1111,7 @@ if (view === "prints") showPrints();
 $("sort").addEventListener("change", () => { save("sort", $("sort").value); if (view !== "prints") renderMain(); });
 function renderMain() {
   if (gameState === "pre" && !lists[view]?.length && lastSum && teams.op) renderPreview(lastSum, teams.gs, teams.op);
-  else renderPlayers(lists[view] || [], gameState);
+  else renderPlayers(shown(), gameState);
 }
 $("every").addEventListener("change", () => { save("every", $("every").value); schedule(); });
 $("now").addEventListener("click", update);
@@ -1041,7 +1138,8 @@ let data = null, mode = (() => { try { return localStorage.getItem("gsw-smode") 
 // ---- temporada montada direto da ESPN (no site não existe o banco do PC) ----
 const TEAM = "GS";
 const API = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba"; // a ESPN libera acesso direto do navegador
-const CACHE_V = "gsw-g1-"; // jogos encerrados não mudam: ficam guardados neste navegador
+const CACHE_V = "gsw-g2-"; // jogos encerrados não mudam: ficam guardados neste navegador
+try { Object.keys(localStorage).filter(k => /^gsw-(g1|b2)-/.test(k)).forEach(k => localStorage.removeItem(k)); } catch {} // cópias no formato antigo, sem quartos/faltas
 const DB = { games: [], byId: {}, upcoming: [], seed: null, conf: "" };
 let upShow = 6;
 
@@ -1083,7 +1181,10 @@ async function fetchGame(id, type) {
     opp_name: op.team.displayName || op.team.name, opp_color: op.team.color || "555555", opp_logo: op.team.logos?.[0]?.href || "",
     gs_score: gsS, opp_score: opS, win: gsS > opS ? 1 : 0,
     linescores: (gs.linescores || []).map((l, i) => [Number(l.displayValue) || 0, Number(op.linescores?.[i]?.displayValue) || 0]),
-    team_stats: teamStats(sum.boxscore, TEAM), opp_stats: teamStats(sum.boxscore, op.team.abbreviation), players };
+    team_stats: teamStats(sum.boxscore, TEAM), opp_stats: teamStats(sum.boxscore, op.team.abbreviation), players, q: {} };
+  const mine = new Set(players.map(p => p.player_id)), arr = o => window.QK.map(k => o[k]);
+  for (const [n, q] of Object.entries(window.quarterStats(sum))) g.q[n] = { gs: arr(q.t[gs.team.id]), op: arr(q.t[op.team.id]),
+    p: Object.fromEntries(Object.entries(q.p).filter(([id, s]) => mine.has(id) && Object.values(s).some(Boolean)).map(([id, s]) => [id, arr(s)])) };
   try { localStorage.setItem(CACHE_V + id, JSON.stringify(g)); } catch {}
   return g;
 }
@@ -1136,6 +1237,33 @@ function aggregate(games) {
   }
   return Object.values(by).sort((a, b) => b.pts - a.pts);
 }
+// ---- separação por quarto (opcional; 0 = tudo, 5 = prorrogações somadas) ----
+let sq = 0;
+const sqName = n => n === 5 ? "Prorrogação" : n + "º quarto", sqShort = n => n === 5 ? "OT" : n + "Q";
+const toObj = a => Object.fromEntries(window.QK.map((k, i) => [k === "to" ? "tov" : k, a[i]]));
+const addTo = (a, b) => { for (const k in b) a[k] = (a[k] || 0) + b[k]; return a; };
+const periods = (g, n) => Object.entries(g.q || {}).filter(([k]) => n === 5 ? k > 4 : Number(k) === n).map(([, q]) => q);
+function gameQ(g, n) { // números de um jogo só naquele quarto
+  const ps = periods(g, n); if (!ps.length) return null;
+  const r = { gs: {}, op: {}, p: {} };
+  for (const q of ps) { addTo(r.gs, toObj(q.gs)); addTo(r.op, toObj(q.op)); for (const id in q.p) addTo(r.p[id] ||= {}, toObj(q.p[id])); }
+  return r;
+}
+function aggregateQ(games, players, n) {
+  const info = Object.fromEntries(players.map(p => [p.player_id, p])), by = {}, t = { n: 0, w: 0, l: 0, e: 0, gs: {}, op: {} };
+  for (const g of games) {
+    const q = gameQ(g, n); if (!q) continue;
+    t.n++; q.gs.pts > q.op.pts ? t.w++ : q.gs.pts < q.op.pts ? t.l++ : t.e++; addTo(t.gs, q.gs); addTo(t.op, q.op);
+    for (const id in q.p) { const i = info[id]; if (!i) continue;
+      const a = by[id] ||= { player_id: id, name: i.name, short: i.short, jersey: i.jersey, pos: i.pos, img: i.img, gp: 0, hi_pts: 0 };
+      a.gp++; addTo(a, q.p[id]); a.hi_pts = Math.max(a.hi_pts, q.p[id].pts); a.min = a.sec / 60; }
+  }
+  return { t, players: Object.values(by) };
+}
+const qSeg = (attr, cur, all, ns) => `<div class="seg" role="group" aria-label="Separar por quarto">${[0, ...ns].map(n =>
+  `<button type="button" ${attr}="${n}" aria-pressed="${n === cur}" aria-label="${n ? sqName(n) : all}">${n ? sqShort(n) : all}</button>`).join("")}</div>`;
+const qList = games => [1, 2, 3, 4, 5].filter(n => games.some(g => periods(g, n).length));
+
 DB.game = id => { const g = DB.byId[id]; return g && { ...g, players: [...g.players].sort((a, b) => a.dnp - b.dnp || b.starter - a.starter || b.min - a.min) }; };
 DB.player = id => {
   const log = DB.games.flatMap(g => g.players.filter(p => p.player_id === id).map(p => ({ ...p, game_id: g.id, date: g.date, home: g.home,
@@ -1289,11 +1417,12 @@ function render() {
     return;
   }
   const s = summary(games);
-  const played = players.filter(p => p.gp > 0);
+  const Qs = sq ? aggregateQ(games, players, sq) : null; tablePlayers = Qs ? Qs.players : players;
+  const played = tablePlayers.filter(p => p.gp > 0), nG = Qs ? Qs.t.n : games.length;
   const per = (p, k) => p[k] / p.gp;
 
   // líderes
-  const minG = Math.max(1, Math.ceil(games.length * 0.25));
+  const minG = Math.max(1, Math.ceil(nG * 0.25));
   const elig = played.filter(p => p.gp >= minG);
   const lead = (lbl, val, fmt, pool = elig) => { const p = [...pool].sort((a, b) => val(b) - val(a))[0]; return p ? { lbl, p, v: fmt(val(p)) } : null; };
   const leaders = [
@@ -1303,9 +1432,9 @@ function render() {
     lead("Roubos por jogo", p => per(p, "stl"), f1),
     lead("Tocos por jogo", p => per(p, "blk"), f1),
     lead("Bolas de 3 por jogo", p => per(p, "tpm"), f1),
-    lead("Aproveitamento (FG%)", p => p.fgm / p.fga, v => (v * 100).toLocaleString("pt-BR", {maximumFractionDigits:1}) + "%", elig.filter(p => p.fga >= p.gp * 5)),
+    lead("Aproveitamento (FG%)", p => p.fgm / p.fga, v => (v * 100).toLocaleString("pt-BR", {maximumFractionDigits:1}) + "%", elig.filter(p => p.fga >= p.gp * (sq ? 1.25 : 5))),
     lead("Saldo em quadra (total)", p => p.pm, sgn),
-    lead("Maior pontuação num jogo", p => p.hi_pts, v => v, played),
+    lead(sq ? (sq === 5 ? "Mais pontos em prorrogação" : "Mais pontos num " + sqName(sq)) : "Maior pontuação num jogo", p => p.hi_pts, v => v, played),
   ].filter(Boolean);
 
   // gráfico de saldo por jogo
@@ -1354,13 +1483,15 @@ function render() {
     <div class="box"><div class="chart" id="mchart"><div class="axis"></div>${chart}</div>
       <div class="chart-legend"><span style="--c:var(--good)">Vitória (acima da linha)</span><span style="--c:var(--bad)">Derrota (abaixo da linha)</span><span>Altura = diferença de pontos</span></div></div>
 
-    <h2>Líderes da temporada <small>mínimo de ${minG} jogos</small></h2>
+    <div class="qbar" style="margin-top:22px"><span>Ver</span>${qSeg("data-sq", sq, "Temporada toda", qList(games))}</div>
+    ${Qs ? quarterBox(Qs.t) : ""}
+    <h2>Líderes ${sq ? "· " + sqName(sq) : "da temporada"} <small>mínimo de ${minG} jogos</small></h2>
     <div class="leaders">${leaders.map(l => `<button type="button" class="ld" data-player="${l.p.player_id}">${avatar(l.p)}
       <div><div class="k">${l.lbl}</div><div class="v">${l.v}</div><div class="n">${esc(l.p.name)}</div></div></button>`).join("")}</div>
 
-    <h2>Jogadores <small>clique num jogador para ver jogo a jogo</small></h2>
+    <h2>Jogadores${sq ? " · " + sqName(sq) : ""} <small>clique num jogador para ver jogo a jogo</small></h2>
     <div class="tablebar">
-      <button type="button" data-mode="avg" aria-pressed="${mode === "avg"}">Médias por jogo</button>
+      <button type="button" data-mode="avg" aria-pressed="${mode === "avg"}">${sq ? "Médias no quarto" : "Médias por jogo"}</button>
       <button type="button" data-mode="tot" aria-pressed="${mode === "tot"}">Totais</button>
     </div>
     <div class="tw" id="ptable"></div>
@@ -1383,15 +1514,29 @@ function render() {
     $("season").querySelectorAll("[data-mode]").forEach(x => x.setAttribute("aria-pressed", x.dataset.mode === mode));
     renderTable();
   }));
+  $("season").querySelectorAll("[data-sq]").forEach(b => b.addEventListener("click", () => {
+    const y = b.getBoundingClientRect().top; sq = Number(b.dataset.sq); render();
+    const nb = $("season").querySelector(`[data-sq="${sq}"]`); nb.focus({ preventScroll: true }); scrollBy(0, nb.getBoundingClientRect().top - y);
+  }));
   const rs = $("resync"); if (rs) rs.onclick = () => { rs.disabled = true; rs.textContent = "Atualizando…"; load(true); };
   const um = $("upmore"); if (um) um.onclick = () => { upShow = 999; render(); };
 }
 
-const COLS = [
+let tablePlayers = [];
+function quarterBox(t) {
+  const n = t.n || 1, a = t.gs, b = t.op, d = (a.pts - b.pts) / n, tile = (l, v, c = "") => `<div class="tile"><i>${l}</i><b class="${c}">${v}</b></div>`;
+  return `<h2>Warriors · ${sqName(sq)} <small>média de ${t.n} jogo${t.n === 1 ? "" : "s"}</small></h2><div class="box"><div class="tiles">
+    ${tile("Pontos feitos", f1(a.pts / n))}${tile("Pontos sofridos", f1(b.pts / n))}${tile("Saldo médio", (d > 0 ? "+" : "") + f1(d), d >= 0 ? "pos-c" : "neg-c")}
+    ${tile("Venceu o quarto", t.w + "x")}${tile("Perdeu o quarto", t.l + "x")}${tile("Empatou", t.e + "x")}
+    ${tile("FG%", pct(a.fgm, a.fga))}${tile("3P%", pct(a.tpm, a.tpa))}${tile("Lances livres", pct(a.ftm, a.fta))}
+    ${tile("Rebotes", f1(a.reb / n))}${tile("Assistências", f1(a.ast / n))}${tile("Turnovers", f1(a.tov / n))}${tile("Faltas", f1(a.pf / n))}</div></div>`;
+}
+const COLS_ALL = [
   ["gp", "J", "n"], ["gs", "TIT", "n"], ["min", "MIN", "s"], ["pts", "PTS", "s"], ["reb", "REB", "s"], ["oreb", "RO", "s"], ["dreb", "RD", "s"],
   ["ast", "AST", "s"], ["stl", "ROU", "s"], ["blk", "TOC", "s"], ["tov", "TO", "s"], ["pf", "FAL", "s"],
   ["fg", "FG", "m"], ["fgp", "FG%", "p"], ["tp", "3P", "m"], ["tpp", "3P%", "p"], ["ft", "LL", "m"], ["ftp", "LL%", "p"], ["pm", "+/-", "pm"], ["hi_pts", "RECORDE", "n"], ["dd", "DD", "n"]
 ];
+const NOQ = ["gs", "oreb", "dreb", "dd"]; // só existem no jogo inteiro
 function cell(p, key) {
   const avg = mode === "avg", g = p.gp || 1;
   const v = k => avg ? p[k] / g : p[k];
@@ -1404,6 +1549,7 @@ function cell(p, key) {
     case "tpp": return pct(p.tpm, p.tpa);
     case "ftp": return pct(p.ftm, p.fta);
     case "pm": return `<span class="${p.pm > 0 ? "pos-c" : p.pm < 0 ? "neg-c" : ""}">${avg ? (p.pm > 0 ? "+" : "") + f1(p.pm / g) : sgn(p.pm)}</span>`;
+    case "min": return avg ? f1(p.min / g) : Math.round(p.min);
     case "gp": case "gs": case "hi_pts": case "dd": return p[key];
     default: return fmt(v(key));
   }
@@ -1418,7 +1564,9 @@ function sortVal(p, key) {
   return mode === "avg" ? p[key] / g : p[key];
 }
 function renderTable() {
-  const rows = data.players.filter(p => p.gp > 0).sort((a, b) => {
+  const COLS = sq ? COLS_ALL.filter(c => !NOQ.includes(c[0])) : COLS_ALL;
+  if (sq && NOQ.includes(sortKey)) { sortKey = "pts"; sortDir = -1; }
+  const rows = tablePlayers.filter(p => p.gp > 0).sort((a, b) => {
     const x = sortVal(a, sortKey), y = sortVal(b, sortKey);
     return typeof x === "string" ? x.localeCompare(y) * -sortDir : (x - y) * sortDir;
   });
@@ -1428,7 +1576,7 @@ function renderTable() {
     ${COLS.map(([k, l]) => `<th data-k="${k}" class="${sortKey === k ? "sorted" : ""}" scope="col" aria-sort="${sortKey === k ? (sortDir < 0 ? "descending" : "ascending") : "none"}">${l}${sortKey === k ? (sortDir < 0 ? " ▼" : " ▲") : ""}</th>`).join("")}</tr></thead>
     <tbody>${rows.map(p => `<tr data-player="${p.player_id}" tabindex="0"><td><div class="mini">${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy">` : ""}<span>${esc(p.name)} <small style="color:var(--mute)">#${esc(p.jersey)}</small></span></div></td>
       ${COLS.map(([k]) => `<td class="${best[k] !== undefined && sortVal(p, k) === best[k] && rows.length > 1 ? "hl" : ""}">${cell(p, k)}</td>`).join("")}</tr>`).join("")}</tbody></table>
-    <div class="upd" style="padding:8px 12px;color:var(--mute);font-size:12px;font-weight:800">J = jogos · TIT = jogos como titular · RO/RD = rebotes ofensivos/defensivos · ROU = roubos · TOC = tocos · FAL = faltas · LL = lances livres · DD = duplos-duplos · em dourado, o melhor do elenco. Clique no título de uma coluna para ordenar.</div>`;
+    <div class="upd" style="padding:8px 12px;color:var(--mute);font-size:12px;font-weight:800">${sq ? "J = jogos em que entrou nesse quarto ·" : "J = jogos · TIT = jogos como titular · RO/RD = rebotes ofensivos/defensivos ·"} ROU = roubos · TOC = tocos · FAL = faltas · LL = lances livres · ${sq ? "" : "DD = duplos-duplos · "}em dourado, o melhor do elenco. Clique no título de uma coluna para ordenar.</div>`;
   $("ptable").querySelectorAll("th").forEach(th => th.addEventListener("click", () => {
     const k = th.dataset.k; if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = k === "name" ? 1 : -1; }
     renderTable();
@@ -1445,6 +1593,12 @@ $("dlg-x").onclick = () => dlg.close();
 dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
 function openDlg(title, html) { $("dlg-title").textContent = title; $("dlg-b").innerHTML = html; if (!dlg.open) dlg.showModal(); $("dlg-b").scrollTop = 0; bindTips($("dlg-b")); }
 
+function playerQ(id) {
+  const rows = qList(DB.games).map(n => [n, aggregateQ(DB.games, data.players, n).players.find(p => p.player_id === id)]).filter(r => r[1]);
+  if (!rows.length) return "";
+  return `<div><h3>Médias por quarto</h3><div class="tw"><table><thead><tr><th scope="col">Quarto</th><th>J</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>ROU</th><th>TOC</th><th>TO</th><th>FAL</th><th>FG%</th><th>3P%</th><th>+/- total</th></tr></thead>
+    <tbody>${rows.map(([n, p]) => `<tr style="cursor:default"><td>${sqName(n)}</td><td>${p.gp}</td>${["min", "pts", "reb", "ast", "stl", "blk", "tov", "pf"].map(k => `<td class="${k === "pts" ? "hl" : ""}">${f1(p[k] / p.gp)}</td>`).join("")}<td>${pct(p.fgm, p.fga)}</td><td>${pct(p.tpm, p.tpa)}</td><td class="${p.pm > 0 ? "pos-c" : p.pm < 0 ? "neg-c" : ""}">${sgn(p.pm)}</td></tr>`).join("")}</tbody></table></div></div>`;
+}
 async function openPlayer(id) {
   openDlg("Carregando…", "");
   const p = DB.player(id);
@@ -1473,6 +1627,7 @@ async function openPlayer(id) {
       <div class="tile"><i>Pontos</i><b>${hi("pts")}</b></div><div class="tile"><i>Rebotes</i><b>${hi("reb")}</b></div>
       <div class="tile"><i>Assistências</i><b>${hi("ast")}</b></div><div class="tile"><i>Bolas de 3</i><b>${hi("tpm")}</b></div>
       <div class="tile"><i>Roubos</i><b>${hi("stl")}</b></div><div class="tile"><i>Tocos</i><b>${hi("blk")}</b></div></div></div>
+    ${playerQ(id)}
     <div><h3>Pontos jogo a jogo</h3><div class="chart pts" style="height:150px">${bars}</div>
       <div class="chart-legend"><span style="--c:var(--gold)">Pontos no jogo</span><span>Espaço vazio = não jogou</span></div></div>
     <div><h3>Jogo a jogo</h3><div class="tw"><table><thead><tr><th scope="col">Data</th><th>Adversário</th><th>Result.</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>ROU</th><th>TOC</th><th>TO</th><th>FG</th><th>3P</th><th>LL</th><th>+/-</th></tr></thead>
