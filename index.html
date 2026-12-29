@@ -156,8 +156,8 @@ h2 small{font:800 14px Nunito;color:var(--mute)}
 .nw .hd{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:13px;font-weight:800;color:var(--mute)}
 .nw .hd em{font-style:normal;background:var(--bad);color:var(--on);border-radius:99px;padding:1px 10px;font-weight:900;font-size:12px}
 .nw h3{margin:6px 0;font:900 18px/1.35 Nunito,sans-serif}
-.nw p{margin:0 0 8px;font-size:13px;color:var(--mute)}
-.nw a{color:var(--gold);font-weight:900;font-size:14px;display:inline-block;padding:6px 0}
+.nw p{margin:0;font-size:15px;line-height:1.5;color:var(--ink)}
+.nw p.no{font-size:13px;color:var(--mute)}
 .card.opp{background:linear-gradient(180deg,#2b2622,#23201c)}
 .card.opp.on{background:linear-gradient(180deg,#362f29,#2a2520);box-shadow:0 7px 0 var(--line),0 0 0 3px var(--tc),0 0 28px color-mix(in srgb,var(--tc) 55%,transparent)}
 .card.opp.on .av{border-color:var(--tc)}
@@ -822,7 +822,7 @@ $("qseg").addEventListener("click", e => {
   renderFeed(lastSum.plays, (view === "op" ? teams.op : teams.gs).id);
 });
 
-// ---- notícias do jogo: fontes americanas, título traduzido na hora ----
+// ---- notícias do jogo: fontes americanas, título e resumo curto traduzidos na hora ----
 // [conta, nome, true = só cobre o Warriors (basta citar um sobrenome)]
 const NEWS_SRC = [["montepoole.bsky.social", "Monte Poole · NBC Sports Bay Area", true], ["nbcswarriors.bsky.social", "NBC Sports Bay Area", true],
   ["dannyemerman.bsky.social", "Danny Emerman · SF Standard", true], ["sfchronicle.com", "San Francisco Chronicle"], ["nba.com", "NBA"],
@@ -831,16 +831,28 @@ const URGENT = /injur|locker room|ruled out|(won.t|will not|not) return|question
 const FLUFF = /podcast|dubs talk|\bbets?\b|betting|\bodds\b|fantasy|tickets|promo|giveaway|subscribe|parlay|sweepstakes|arrivals|jerseys/i;
 let newsOn = false, news = [], newsAt = 0, newsBusy = false, newsOk = false, newsSeen = new Set();
 const PT = {};
+// termos que o tradutor erra: troca por um inglês mais claro antes de traduzir
+const JARGON = [[/(listed|considered) (as )?day-to-day/gi, "under daily evaluation"], [/\b(as )?day-to-day\b/gi, "under daily evaluation"], [/\b(was |been )?(later )?ruled out\b(?! (of|for))/gi, "$1$2ruled out of the game"],
+  [/\bexits vs\.? /gi, "leaves the game against "], [/\bexits\b/gi, "leaves the game"], [/\bvs\.? /gi, "against "], [/\bb2b( sets)?\b/gi, "games on consecutive days"], [/\bback-to-backs?\b/gi, "games on consecutive days"],
+  [/\bR (knee|ankle|shoulder|foot|hand|wrist|hip|elbow|calf|hamstring)/g, "right $1"], [/\bL (knee|ankle|shoulder|foot|hand|wrist|hip|elbow|calf|hamstring)/g, "left $1"], [/\bailments\b/gi, "injuries"],
+  [/\bquestionable to return\b/gi, "doubtful to return to the game"], [/\bquestionable\b/gi, "a doubt"], [/\bwon.t return\b/gi, "will not return to the game"], [/\bsustains\b/gi, "suffers"], [/\bpts\b/gi, "points"], [/\b(shooting |point )?guard\b/gi, "point guard"]];
 async function toPT(s) {
   if (PT[s]) return PT[s];
   const g = async (u, f) => { const c = new AbortController(), k = setTimeout(() => c.abort(), 8000); try { const r = await fetch(u, { signal: c.signal }); if (!r.ok) throw 0; return f(await r.json()); } finally { clearTimeout(k); } };
-  const q = encodeURIComponent(s);
+  const q = encodeURIComponent(JARGON.reduce((x, [a, b]) => x.replace(a, b), s));
   try { return PT[s] = await g("https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=pt&dt=t&q=" + q, j => j[0].map(x => x[0]).join("")); } catch {}
   try { return PT[s] = await g("https://api.mymemory.translated.net/get?langpair=en|pt-br&q=" + q, j => { if (j.responseStatus != 200) throw 0; return j.responseData.translatedText; }); } catch {}
   return null; // tenta de novo na próxima busca
 }
-const fixPT = s => s.replace(/\b([Oo]) guarda\b/g, "$1 armador").replace(/\bguarda\b/g, "armador").replace(/(será listado |listado |está )?(no |como )?dia a dia/gi, (m, a) => (a || "") + "em avaliação diária");
-const clip = s => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > 240 ? s.slice(0, 237).replace(/\s\S*$/, "") + "…" : s; };
+const fixPT = s => s.replace(/\b([Oo]) guarda\b/g, "$1 armador").replace(/\bguarda\b/g, "armador").replace(/(exclu[ií]d|descartad)([oa]) (do|da|para o) (jogo|partida)/gi, "vetad$2 $3 $4");
+const clip = (s, n = 200) => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s\S*$/, "") + "…" : s; };
+function splitPost(x) { // post sem matéria: a primeira frase vira título, o resto vira resumo
+  const ls = x.split("\n").map(l => l.replace(/^\s*[-•]\s*/, "").trim()).filter(Boolean);
+  const m = (ls[0] || "").match(/^(.{25,170}?[.!?])\s+(?=[A-Z“"])(.+)$/);
+  return m ? [m[1], [m[2], ...ls.slice(1)].join(" · ")] : [ls[0] || "", ls.slice(1).join(" · ")];
+}
+let injP = null, injAt = 0; // comentários da lista de lesões: arquivo grande, no máximo a cada 5 min
+const injNotes = () => { if (!injP || Date.now() - injAt > 5 * 60e3) { injAt = Date.now(); injP = getJSON(API + "/injuries").then(j => Object.fromEntries((j.injuries || []).flatMap(T => T.injuries || []).map(i => [i.athlete?.displayName, i.shortComment || ""]))).catch(() => { injP = null; return {}; }); } return injP; };
 async function loadNews(force) {
   if (newsBusy || !lastSum || gameState === "pre" || (!force && Date.now() - newsAt < 60e3)) return;
   newsBusy = true; newsAt = Date.now();
@@ -852,28 +864,32 @@ async function loadNews(force) {
     const re = a => a.length ? new RegExp("\\b(" + a.map(x => x.replace(/[^\p{L}\p{N} ]/gu, ".")).join("|") + ")\\b", "i") : /$^/;
     const men = [...lists.gs, ...lists.op], nick = [gs, op].map(c => c.team.name || c.team.shortDisplayName).filter(Boolean);
     const full = re([...nick, ...men.map(p => p.name)]), last = re([...nick, ...men.map(p => p.name.replace(/ (Jr\.?|Sr\.?|I+|IV)$/, "").split(" ").at(-1)).filter(x => x.length > 3)]);
-    const items = [], add = (o) => { if (o.text && inGame(o.date) && !FLUFF.test(o.text)) items.push({ ...o, text: clip(o.text), urg: o.urg ?? URGENT.test(o.text) }); };
+    const items = [], add = (o) => { if (o.text && inGame(o.date) && !FLUFF.test(o.text)) {
+      const text = clip(o.text), sum = clip(o.sum, 330);
+      items.push({ ...o, text, sum: sum.toLowerCase() === text.toLowerCase() ? "" : sum, urg: URGENT.test(o.text + " " + (o.post || "")) }); } };
     const jobs = [gs, op].map(async c => { for (const a of (await getJSON(`${API}/news?team=${c.team.id}&limit=30`)).articles || [])
-      if (["HeadlineNews", "Story", "Recap"].includes(a.type)) add({ id: "e" + a.id, src: "ESPN", date: a.published, text: a.headline, url: a.links?.web?.href }); });
+      if (["HeadlineNews", "Story", "Recap"].includes(a.type)) add({ id: "e" + a.id, src: "ESPN", date: a.published, text: a.headline, sum: String(a.description || "").replace(/^[—\s]+/, ""), url: a.links?.web?.href }); });
     jobs.push(...NEWS_SRC.map(async ([h, name, beat]) => {
       for (const f of (await getJSON(`https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?limit=${gameState === "post" ? 100 : 40}&filter=posts_no_replies&actor=${h}`)).feed || []) {
         if (f.reason) continue; // só o que a própria fonte publicou
-        const p = f.post, x = p.record?.text || "", ext = p.embed?.external?.uri;
-        if (!(beat ? last : full).test(x) || (!beat && h !== "nba.com" && !URGENT.test(x))) continue; // veículos gerais: só o urgente
-        add({ id: p.uri, src: name, date: p.record.createdAt, text: x.replace(/(https?:\/\/)?[\w.-]+\.\w{2,}\/\S*/g, ""), url: ext || `https://bsky.app/profile/${h}/post/${p.uri.split("/").pop()}` });
+        const p = f.post, ext = p.embed?.external?.title ? p.embed.external : null, x = (p.record?.text || "").replace(/(https?:\/\/)?[\w.-]+\.\w{2,}\/\S*/g, "").replace(/\((?:via|h\/t) [^)]*\)/gi, "").replace(/@[\w.-]+/g, "").trim();
+        const all = x + " " + (ext?.title || "");
+        if (FLUFF.test(all) || !(beat ? last : full).test(all) || (!beat && h !== "nba.com" && !URGENT.test(all))) continue; // veículos gerais: só o urgente
+        add({ id: p.uri, src: name, date: p.record.createdAt, post: x, ...(([text, sum]) => ({ text, sum }))(ext ? [ext.title, ext.description || x] : splitPost(x)) });
       }
     }));
     const done = await Promise.allSettled(jobs);
     // lista oficial de lesões dos dois times (já vem em dados: não precisa traduzir)
+    const recent = (sum.injuries || []).some(T => (T.injuries || []).some(i => i.date && inGame(i.date))), notes = recent ? await injNotes() : {};
     for (const T of sum.injuries || []) for (const i of T.injuries || []) if (i.date && inGame(i.date)) {
       const part = String(i.details?.type || "").toLowerCase(), who = i.athlete?.displayName;
       items.push({ id: "i" + who + i.date, src: "Lista de lesões · ESPN", date: i.date, urg: true, text: `${who}: ${i.status}${part ? " (" + part + ")" : ""}`,
-        pt: `${who} (${T.team?.abbreviation || ""}): ${(INJ[i.status] || [i.status])[0]}${part ? " · " + (BODY[part] || part) : ""}`, url: i.athlete?.links?.[0]?.href });
+        pt: `${who} (${T.team?.abbreviation || ""}): ${(INJ[i.status] || [i.status])[0]}${part ? " · " + (BODY[part] || part) : ""}`, sum: clip(notes[who], 330) });
     }
     const uniq = [...new Map(items.map(i => [i.url && i.src === "ESPN" ? i.url : i.id, i])).values()].sort((a, b) => new Date(b.date) - new Date(a.date));
     // poucas e boas: até 10 urgentes + as 6 mais recentes das outras
     let other = 0, urg = 0; const pick = uniq.filter(i => i.urg ? ++urg <= 10 : ++other <= 4);
-    await Promise.all(pick.map(async i => { if (i.pt) return; const s = await toPT(i.text); if (s) i.pt = fixPT(s); }));
+    await Promise.all(pick.map(async i => { const [a, b] = await Promise.all([i.pt || toPT(i.text), i.sum ? toPT(i.sum) : ""]); if (a) i.pt = fixPT(a); if (b) i.sumPt = fixPT(b); }));
     if (my !== turn) return;
     if (done.every(d => d.status === "rejected")) throw 0;
     for (const i of pick) { // em que momento do jogo saiu
@@ -893,13 +909,11 @@ function paintNewsBtn() {
 }
 function renderNews() {
   const ago = d => { const m = Math.max(0, Math.round((Date.now() - new Date(d)) / 60e3)); return m < 1 ? "agora" : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m / 60)} h` : new Date(d).toLocaleDateString("pt-BR"); };
-  const safe = u => /^https?:\/\//i.test(u || "") ? u : "";
   $("main").innerHTML = `<h2>Notícias do jogo <small>${gameState === "in" ? "procura novas a cada minuto" : "as que saíram perto do jogo"}</small></h2>
     ${!news.length ? `<div class="box msg"><span class="big">${newsBusy || !newsAt ? "Procurando notícias…" : newsOk ? "Nenhuma notícia deste jogo" : "Não consegui buscar agora"}</span>${newsBusy || !newsAt ? "" : newsOk ? (gameState === "in" ? "Quando sair algo importante, aparece aqui." : "As fontes só guardam as notícias mais recentes.") : "Vou tentar de novo em instantes."}</div>`
     : `<div class="news">${news.map(i => `<article class="nw ${i.urg ? "urg" : ""}"><div class="hd">${i.urg ? "<em>IMPORTANTE</em>" : ""}<span>${esc(i.src)}</span><span>${esc(ago(i.date))} · ${esc(i.when)}</span></div>
-      <h3>${esc(i.pt || i.text)}</h3>${i.pt ? `<p lang="en">Original: ${esc(i.text)}</p>` : "<p>Ainda sem tradução</p>"}
-      ${safe(i.url) ? `<a href="${esc(safe(i.url))}" target="_blank" rel="noopener noreferrer">Abrir a notícia original ↗</a>` : ""}</article>`).join("")}</div>
-      <div class="upd" style="font-size:12px;margin-top:10px">Tradução automática. Fontes: ESPN, NBA, NBC Sports Bay Area, SF Standard, San Francisco Chronicle, ClutchPoints e Marc Stein.</div>`}`;
+      <h3>${esc(i.pt || i.text)}</h3>${i.sum ? `<p>${esc(i.sumPt || i.sum)}</p>` : ""}${i.pt && (!i.sum || i.sumPt) ? "" : `<p class="no">Tradução ainda não disponível</p>`}</article>`).join("")}</div>
+      <div class="upd" style="font-size:12px;margin-top:10px">Títulos e resumos com tradução automática. Fontes: ESPN, NBA, NBC Sports Bay Area, SF Standard, San Francisco Chronicle, ClutchPoints e Marc Stein.</div>`}`;
 }
 $("newsbtn").addEventListener("click", () => {
   newsOn = !newsOn; paintNewsBtn(); paintQ();
