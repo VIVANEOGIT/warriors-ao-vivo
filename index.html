@@ -552,15 +552,15 @@ function renderPreview(sum, gs, op) {
       ${sum.seasonseries?.[0]?.summary ? `<div class="sub" style="margin-top:12px">Confronto na temporada</div><div style="font-weight:900">${esc(seriesPt(sum.seasonseries[0]))}</div>` : ""}</div>`);
   }
 
-  // destaques da temporada (ESPN) + destaques dos últimos 10 jogos (calculados dos box scores)
+  // destaques da temporada (ESPN) + top 10 da temporada (calculado das súmulas)
   const lg = byTeam(sum.leaders, "gs"), lo = byTeam(sum.leaders, "op");
   const one = (t, name) => t?.leaders?.find(x => x.name === name)?.leaders?.[0];
   sec.push(`<div class="box"><h2>Destaques da temporada</h2>
     <div class="lrow"><div class="lp"><b style="font-size:16px">Warriors</b></div><div class="k"></div><div class="lp r"><b style="font-size:16px;color:var(--ink)">${opName}</b></div></div>
     ${lg && lo ? Object.entries(STAT).map(([k, lbl]) => `<div class="lrow">${leaderCell(one(lg, k))}<div class="k">${lbl}</div>${leaderCell(one(lo, k), true)}</div>`).join("") : `<div class="upd">Sem dados da temporada ainda.</div>`}
     </div>`);
-  sec.push(`<div class="box" style="grid-column:1/-1"><h2>Top 10 do Warriors <small>últimos 10 jogos · médias por jogo</small></h2>
-    <div id="l10">${L10.html[eventId] || `<div class="upd">Calculando com os box scores…</div>`}</div></div>`);
+  sec.push(`<div class="box" style="grid-column:1/-1"><h2>Top 10 do Warriors <small>temporada · médias por jogo</small></h2>
+    <div id="l10">${L10.html[eventId] || `<div class="upd">Calculando a temporada…</div>`}</div></div>`);
   loadL10(eventId, gs.team, op.team);
 
   // últimos 5 jogos de cada time, com o placar
@@ -621,48 +621,29 @@ const STAND = {
   }
 };
 
-// ---- destaques e campanha dos últimos 10 jogos de cada time ----
+// ---- top 10 do Warriors na temporada ----
 const L10 = { html: {}, busy: {} };
 const BOXK = ["min", "pts", "reb", "ast", "stl", "blk", "to", "pm", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "pf"];
-async function teamLast10(team) {
-  const sch = await getJSON(`${API}/teams/${team.id}/schedule`);
-  const done = (sch.events || []).filter(e => e.competitions?.[0]?.status?.type?.completed)
-    .sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 10);
-  const games = []; const q = [...done];
-  const worker = async () => { for (let e; (e = q.shift());) { try { games.push(await boxLite(e.id)); } catch {} } };
-  await Promise.all([1, 2, 3, 4].map(worker));
-  let w = 0, l = 0, diff = 0; const by = {};
+async function seasonTop(progress) { // médias da temporada regular; usa os mesmos jogos guardados da aba Temporada
+  let sch = await window.getSchedule();
+  if ((sch.requestedSeason?.type || 2) !== 2) sch = await getJSON(`${API}/teams/gs/schedule?season=${sch.season?.year}&seasontype=2`);
+  const q = (sch.events || []).filter(e => e.competitions?.[0]?.status?.type?.completed), total = q.length, games = []; let k = 0;
+  const worker = async () => { for (let e; (e = q.shift());) { try { const g = await window.fetchGame(e.id, 2); if (g) games.push(g); } catch {} progress?.(++k, total); } };
+  await Promise.all([1, 2, 3, 4, 5, 6].map(worker));
+  if (!games.length) throw new Error("sem jogos");
+  games.sort((a, b) => new Date(a.date) - new Date(b.date));
+  let w = 0, l = 0; const by = {};
   for (const g of games) {
-    const me = g.s[team.id], them = Object.entries(g.s).find(([id]) => id !== team.id)?.[1];
-    if (me == null || them == null) continue;
-    me > them ? w++ : l++; diff += me - them;
-    for (const [id, short, img, dnp, ...vals] of g.p[team.id] || []) {
-      if (dnp) continue;
-      const a = by[id] ||= { id, short, img, gp: 0, ...Object.fromEntries(BOXK.map(k => [k, 0])) };
-      a.gp++; BOXK.forEach((k, i) => a[k] += vals[i]);
+    g.win ? w++ : l++;
+    for (const p of g.players) {
+      if (p.dnp) continue;
+      const a = by[p.player_id] ||= { id: p.player_id, gp: 0, ...Object.fromEntries(BOXK.map(k => [k, 0])) };
+      a.short = p.short; if (p.img) a.img = p.img;
+      a.gp++; BOXK.forEach(k => a[k] += p[k === "to" ? "tov" : k]);
     }
   }
-  const n = w + l, minGp = Math.min(3, n);
-  return { w, l, n, diff, all: Object.values(by).filter(p => p.gp >= minGp) };
-}
-async function boxLite(id) {
-  const key = "gsw-b3-" + id;
-  try { const c = JSON.parse(localStorage.getItem(key)); if (c) return c; } catch {}
-  const sum = await getJSON(`${API}/summary?event=${id}`);
-  const comp = sum.header.competitions[0];
-  const g = { s: Object.fromEntries(comp.competitors.map(c => [c.team.id, Number(c.score) || 0])), p: {} };
-  for (const t of sum.boxscore?.players || []) {
-    const s = t.statistics?.[0]; if (!s) continue;
-    const k = s.keys || [], ix = n => k.indexOf(n);
-    g.p[t.team.id] = s.athletes.map(a => { const st = a.stats || [], n = key => Number(String(st[ix(key)] ?? "").replace("+", "")) || 0;
-      const pr = key => String(st[ix(key)] ?? "").split("-").map(Number);
-      const [fgm, fga] = pr("fieldGoalsMade-fieldGoalsAttempted"), [tpm, tpa] = pr("threePointFieldGoalsMade-threePointFieldGoalsAttempted"), [ftm, fta] = pr("freeThrowsMade-freeThrowsAttempted");
-      return [a.athlete.id, a.athlete.shortName, a.athlete.headshot?.href || "", (a.didNotPlay || !st.length) ? 1 : 0,
-        n("minutes"), n("points"), n("rebounds"), n("assists"), n("steals"), n("blocks"), n("turnovers"), n("plusMinus"),
-        fgm || 0, fga || 0, tpm || 0, tpa || 0, ftm || 0, fta || 0, n("fouls")]; });
-  }
-  if (comp.status?.type?.completed) try { localStorage.setItem(key, JSON.stringify(g)); } catch {}
-  return g;
+  const n = w + l, minGp = Math.max(1, Math.ceil(n * 0.25)); // mesmo mínimo dos líderes da temporada
+  return { w, l, n, minGp, missing: total - n, all: Object.values(by).filter(p => p.gp >= minGp) };
 }
 const L10COLS = [ // [chave, título, valor para ordenar, texto da célula]
   ["gp", "J", p => p.gp, p => p.gp],
@@ -686,7 +667,7 @@ function l10Html(evId) {
   return `<div class="tw" style="box-shadow:none;border-width:3px"><table class="stand"><thead><tr><th scope="col">Jogador</th>${L10COLS.map(c =>
       `<th data-l10="${c[0]}" class="${c[0] === L10.sort ? "sorted" : ""}" aria-sort="${c[0] === L10.sort ? (L10.dir < 0 ? "descending" : "ascending") : "none"}" style="cursor:pointer">${c[1]}${c[0] === L10.sort ? (L10.dir < 0 ? " ▼" : " ▲") : ""}</th>`).join("")}</tr></thead>
     <tbody>${rows.map((p, i) => `<tr><td><button type="button" class="pname" data-pid="${esc(p.id)}">${i + 1}. ${esc(p.short)}</button></td>${L10COLS.map(c => cell(c, p)).join("")}</tr>`).join("")}</tbody></table></div>
-    <div class="upd" style="font-size:12px;margin-top:6px">Warriors ${a.w}-${a.l} nesses jogos. Clique no título de uma coluna para ver o top 10 daquela estatística (clique de novo para inverter). J = jogos · ROU = roubos · TOC = tocos · TO = turnovers · FAL = faltas · 3P = bolas de 3 certas por jogo · LL = lances livres · Aprov. geral = aproveitamento real (TS%), junta arremessos de 2, de 3 e lances livres · +/- = saldo do time com o jogador em quadra.</div>`;
+    <div class="upd" style="font-size:12px;margin-top:6px">Warriors ${a.w}-${a.l} na temporada · só entra quem jogou pelo menos ${a.minGp} jogos${a.missing ? ` · ${a.missing} jogo(s) não carregaram` : ""}. Clique no título de uma coluna para ver o top 10 daquela estatística (clique de novo para inverter). J = jogos · ROU = roubos · TOC = tocos · TO = turnovers · FAL = faltas · 3P = bolas de 3 certas por jogo · LL = lances livres · Aprov. geral = aproveitamento real (TS%), junta arremessos de 2, de 3 e lances livres · +/- = saldo do time com o jogador em quadra.</div>`;
 }
 document.addEventListener("click", e => {
   const pb = e.target.closest?.("#l10 [data-pid]"); if (pb) return playerCard(pb.dataset.pid);
@@ -695,7 +676,7 @@ document.addEventListener("click", e => {
   for (const id of Object.keys(L10.data)) L10.html[id] = l10Html(id);
   $("l10").innerHTML = L10.html[eventId] || "";
 });
-// card do jogador (últimos 10 jogos), aberto ao clicar no nome
+// card do jogador (temporada), aberto ao clicar no nome
 function playerCard(pid) {
   const a = L10.data[eventId]; const p = a?.all.find(x => x.id === pid); if (!p) return;
   const f = n => n.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -703,7 +684,7 @@ function playerCard(pid) {
   const rank = k => { const c = L10COLS.find(x => x[0] === k); return [...a.all].sort((x, y) => c[2](y) - c[2](x)).findIndex(x => x.id === pid) + 1; };
   const tile = (lbl, v, k, cls = "") => `<div class="tile"><i>${lbl}${k ? ` · ${rank(k)}º no time` : ""}</i><b class="${cls}">${v}</b></div>`;
   const big = p.img || `https://a.espncdn.com/i/headshots/nba/players/full/${encodeURIComponent(pid)}.png`;
-  document.getElementById("dlg-title").textContent = p.short + " · últimos 10 jogos";
+  document.getElementById("dlg-title").textContent = p.short + " · temporada";
   document.getElementById("dlg-b").innerHTML = `
     <div class="pcard">
       <div class="pphoto">${big ? `<img src="${esc(big)}" alt="Foto de ${esc(p.short)}" onerror="this.remove()">` : ""}<span>${esc(p.short)}</span></div>
@@ -716,7 +697,7 @@ function playerCard(pid) {
           ${tile("Saldo total (+/-)", (p.pm > 0 ? "+" : "") + p.pm, "pmt", p.pm > 0 ? "pos-c" : p.pm < 0 ? "neg-c" : "")}
           ${tile("Saldo por jogo", (p.pm > 0 ? "+" : "") + f(p.pm / p.gp), "", p.pm > 0 ? "pos-c" : p.pm < 0 ? "neg-c" : "")}
         </div>
-        <div class="upd" style="font-size:12px;margin-top:8px">Médias por jogo nos últimos 10 jogos do Warriors. "Nº no time" = posição dele no elenco nessa estatística.</div>
+        <div class="upd" style="font-size:12px;margin-top:8px">Médias por jogo na temporada. "Nº no time" = posição dele no elenco nessa estatística.</div>
       </div>
     </div>`;
   const d = document.getElementById("dlg"); if (!d.open) d.showModal();
@@ -725,10 +706,10 @@ async function loadL10(evId, gsTeam, opTeam) {
   if (L10.html[evId] || L10.busy[evId]) return;
   L10.busy[evId] = true;
   try {
-    L10.data[evId] = await teamLast10(gsTeam);
+    L10.data[evId] = await seasonTop((n, tot) => { const el = $("l10"); if (el && evId === eventId && n < tot) el.innerHTML = `<div class="upd">Lendo os jogos da temporada: ${n} de ${tot}</div>`; });
     L10.html[evId] = l10Html(evId);
   } catch {
-    L10.html[evId] = `<div class="upd">Não consegui calcular os últimos 10 jogos agora.</div>`;
+    L10.html[evId] = `<div class="upd">Não consegui calcular a temporada agora.</div>`;
     setTimeout(() => { delete L10.html[evId]; }, 60e3);
   } finally { L10.busy[evId] = false; }
   const el = $("l10"); if (el && evId === eventId) el.innerHTML = L10.html[evId];
@@ -1276,7 +1257,7 @@ let data = null, mode = (() => { try { return localStorage.getItem("gsw-smode") 
 const TEAM = "GS";
 const API = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba"; // a ESPN libera acesso direto do navegador
 const CACHE_V = "gsw-g2-"; // jogos encerrados não mudam: ficam guardados neste navegador
-try { Object.keys(localStorage).filter(k => /^gsw-(g1|b2)-/.test(k)).forEach(k => localStorage.removeItem(k)); } catch {} // cópias no formato antigo, sem quartos/faltas
+try { Object.keys(localStorage).filter(k => /^gsw-(g1|b2|b3)-/.test(k)).forEach(k => localStorage.removeItem(k)); } catch {} // cópias no formato antigo, sem quartos/faltas
 const DB = { games: [], byId: {}, upcoming: [], seed: null, conf: "" };
 let upShow = 6;
 
@@ -1326,6 +1307,7 @@ async function fetchGame(id, type) {
   return g;
 }
 
+window.fetchGame = fetchGame;
 async function buildSeason(progress) {
   const cur = await window.getSchedule();
   const season = cur.season?.year, label = cur.season?.displayName || "";
