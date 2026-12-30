@@ -311,6 +311,8 @@ dialog::backdrop{background:rgba(10,8,6,.7)}
 .tile.wide b{font-size:20px}
 .divs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
 .stand .tm{display:flex;align-items:center;gap:6px}
+.rank.in{position:static;display:inline-block;border-width:2px;border-radius:10px;font-size:13px;padding:1px 8px;box-shadow:0 2px 0 var(--line);white-space:nowrap}
+.pphoto .rank{position:absolute;left:10px;right:auto;top:10px;bottom:auto;padding:2px 10px;font-size:16px}
 .pname{all:unset;cursor:pointer;font-weight:900;color:var(--ink);text-decoration:underline dotted rgba(232,212,186,.4);text-underline-offset:3px}
 .pname:hover,.pname:focus-visible{color:var(--gold);outline:none}
 .pcard{display:grid;grid-template-columns:240px minmax(0,1fr);gap:18px;align-items:start}
@@ -623,7 +625,13 @@ const STAND = {
 
 // ---- top 10 do Warriors na temporada ----
 const L10 = { html: {}, busy: {} };
-const BOXK = ["min", "pts", "reb", "ast", "stl", "blk", "to", "pm", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "pf"];
+const BOXK = ["min", "pts", "reb", "ast", "stl", "blk", "to", "pm", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "pf", "oreb", "dreb"];
+// total de PIE do adversário no jogo, tirado das estatísticas do time que já ficam guardadas
+function oppPie(g) {
+  const t = g.opp_stats || {}, n = k => Number(t[k]) || 0, pair = k => String(t[k] ?? "").split("-").map(x => Number(x) || 0);
+  const [fgm, fga = 0] = pair("fieldGoalsMade-fieldGoalsAttempted"), [ftm, fta = 0] = pair("freeThrowsMade-freeThrowsAttempted");
+  return window.pieNum({ pts: g.opp_score, fgm, fga, ftm, fta, oreb: n("offensiveRebounds"), dreb: n("defensiveRebounds"), ast: n("assists"), stl: n("steals"), blk: n("blocks"), pf: n("fouls"), to: n("turnovers") });
+}
 async function seasonTop(progress) { // médias da temporada regular; usa os mesmos jogos guardados da aba Temporada
   let sch = await window.getSchedule();
   if ((sch.requestedSeason?.type || 2) !== 2) sch = await getJSON(`${API}/teams/gs/schedule?season=${sch.season?.year}&seasontype=2`);
@@ -635,17 +643,23 @@ async function seasonTop(progress) { // médias da temporada regular; usa os mes
   let w = 0, l = 0; const by = {};
   for (const g of games) {
     g.win ? w++ : l++;
+    const num = p => window.pieNum({ ...p, to: p.tov }), tot = oppPie(g) + g.players.reduce((s, p) => s + (p.dnp ? 0 : num(p)), 0);
     for (const p of g.players) {
       if (p.dnp) continue;
-      const a = by[p.player_id] ||= { id: p.player_id, gp: 0, ...Object.fromEntries(BOXK.map(k => [k, 0])) };
+      const a = by[p.player_id] ||= { id: p.player_id, gp: 0, pieN: 0, pieT: 0, ...Object.fromEntries(BOXK.map(k => [k, 0])) };
       a.short = p.short; if (p.img) a.img = p.img;
+      a.pieN += num(p); a.pieT += tot;
       a.gp++; BOXK.forEach(k => a[k] += p[k === "to" ? "tov" : k]);
     }
   }
   const n = w + l, minGp = Math.max(1, Math.ceil(n * 0.25)); // mesmo mínimo dos líderes da temporada
-  return { w, l, n, minGp, missing: total - n, all: Object.values(by).filter(p => p.gp >= minGp) };
+  const all = Object.values(by).filter(p => p.gp >= minGp);
+  [...all].sort((a, b) => b.pieN / b.pieT - a.pieN / a.pieT).forEach((p, i) => p.pieR = i + 1);
+  return { w, l, n, minGp, missing: total - n, all };
 }
+const pieBadge = (p, lbl = "", cls = "in") => `<span class="rank ${cls} r${p.pieR}" title="${p.pieR}º do elenco no PIE da temporada">${p.pieR}º · ${lbl}${(p.pieN / p.pieT * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</span>`;
 const L10COLS = [ // [chave, título, valor para ordenar, texto da célula]
+  ["pie", "PIE", p => p.pieN / p.pieT, p => pieBadge(p)],
   ["gp", "J", p => p.gp, p => p.gp],
   ["min", "MIN", p => p.min / p.gp], ["pts", "PTS", p => p.pts / p.gp], ["reb", "REB", p => p.reb / p.gp], ["ast", "AST", p => p.ast / p.gp],
   ["stl", "ROU", p => p.stl / p.gp], ["blk", "TOC", p => p.blk / p.gp], ["to", "TO", p => p.to / p.gp], ["pf", "FAL", p => p.pf / p.gp],
@@ -659,7 +673,7 @@ L10.sort = "pts"; L10.dir = -1; L10.data = {};
 function l10Html(evId) {
   const a = L10.data[evId];
   const f = n => (n > 0 && false ? "+" : "") + n.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const col = L10COLS.find(c => c[0] === L10.sort) || L10COLS[2];
+  const col = L10COLS.find(c => c[0] === L10.sort) || L10COLS.find(c => c[0] === "pts");
   const rows = [...a.all].sort((x, y) => (col[2](x) - col[2](y)) * L10.dir).slice(0, 10);
   const cell = (c, p) => { const t = c[3] ? c[3](p) : f(c[2](p)); const pm = c[0] === "pmt" || c[0] === "pmg";
     const cls = [c[0] === L10.sort ? "hl" : "", pm ? (p.pm > 0 ? "pos-c" : p.pm < 0 ? "neg-c" : "") : ""].join(" ");
@@ -667,7 +681,7 @@ function l10Html(evId) {
   return `<div class="tw" style="box-shadow:none;border-width:3px"><table class="stand"><thead><tr><th scope="col">Jogador</th>${L10COLS.map(c =>
       `<th data-l10="${c[0]}" class="${c[0] === L10.sort ? "sorted" : ""}" aria-sort="${c[0] === L10.sort ? (L10.dir < 0 ? "descending" : "ascending") : "none"}" style="cursor:pointer">${c[1]}${c[0] === L10.sort ? (L10.dir < 0 ? " ▼" : " ▲") : ""}</th>`).join("")}</tr></thead>
     <tbody>${rows.map((p, i) => `<tr><td><button type="button" class="pname" data-pid="${esc(p.id)}">${i + 1}. ${esc(p.short)}</button></td>${L10COLS.map(c => cell(c, p)).join("")}</tr>`).join("")}</tbody></table></div>
-    <div class="upd" style="font-size:12px;margin-top:6px">Warriors ${a.w}-${a.l} na temporada · só entra quem jogou pelo menos ${a.minGp} jogos${a.missing ? ` · ${a.missing} jogo(s) não carregaram` : ""}. Clique no título de uma coluna para ver o top 10 daquela estatística (clique de novo para inverter). J = jogos · ROU = roubos · TOC = tocos · TO = turnovers · FAL = faltas · 3P = bolas de 3 certas por jogo · LL = lances livres · Aprov. geral = aproveitamento real (TS%), junta arremessos de 2, de 3 e lances livres · +/- = saldo do time com o jogador em quadra.</div>`;
+    <div class="upd" style="font-size:12px;margin-top:6px">Warriors ${a.w}-${a.l} na temporada · só entra quem jogou pelo menos ${a.minGp} jogos${a.missing ? ` · ${a.missing} jogo(s) não carregaram` : ""}. Clique no título de uma coluna para ver o top 10 daquela estatística (clique de novo para inverter). PIE = índice da NBA: a parte do jogador em tudo o que os dois times produziram nos jogos dele, com a posição no elenco · J = jogos · ROU = roubos · TOC = tocos · TO = turnovers · FAL = faltas · 3P = bolas de 3 certas por jogo · LL = lances livres · Aprov. geral = aproveitamento real (TS%), junta arremessos de 2, de 3 e lances livres · +/- = saldo do time com o jogador em quadra.</div>`;
 }
 document.addEventListener("click", e => {
   const pb = e.target.closest?.("#l10 [data-pid]"); if (pb) return playerCard(pb.dataset.pid);
@@ -687,7 +701,7 @@ function playerCard(pid) {
   document.getElementById("dlg-title").textContent = p.short + " · temporada";
   document.getElementById("dlg-b").innerHTML = `
     <div class="pcard">
-      <div class="pphoto">${big ? `<img src="${esc(big)}" alt="Foto de ${esc(p.short)}" onerror="this.remove()">` : ""}<span>${esc(p.short)}</span></div>
+      <div class="pphoto">${big ? `<img src="${esc(big)}" alt="Foto de ${esc(p.short)}" onerror="this.remove()">` : ""}<span>${esc(p.short)}</span>${pieBadge(p, "PIE ", "")}</div>
       <div class="pstats">
         <div class="tiles">
           ${tile("Pontos", f(p.pts / p.gp), "pts")}${tile("Rebotes", f(p.reb / p.gp), "reb")}${tile("Assistências", f(p.ast / p.gp), "ast")}
